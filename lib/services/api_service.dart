@@ -93,6 +93,24 @@ class ApiService {
     return data;
   }
 
+  /// "Continue with Google": the server checks Google's token and signs in the existing account with
+  /// the same email (it never creates an account).
+  Future<Map<String, dynamic>> googleLogin(String idToken) async {
+    ApiCache.clear();
+    LockService.instance.resetSessionUnlock();
+    final res = await _post(
+      Uri.parse('$baseUrl/google-login.php'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'id_token': idToken, 'device_name': 'Flutter App'}),
+    );
+    final data = jsonDecode(res.body);
+    if (data['success'] == true) {
+      await _storage.write(key: 'auth_token', value: data['token']);
+      ApiCache.clear(); // nothing fetched before this login may be reused
+    }
+    return data;
+  }
+
   Future<void> logout({String? fcmToken}) async {
     final headers = await _authHeaders();
     try {
