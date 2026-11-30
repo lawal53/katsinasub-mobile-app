@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart' hide Text;
+import 'package:google_sign_in/google_sign_in.dart';
 import '../services/pin_guard.dart';
 import '../l10n.dart';
 import '../services/api_service.dart';
@@ -7,6 +9,10 @@ import '../services/notification_service.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'dashboard_screen.dart';
+
+// The website's Google client ID (public). The app asks Google for an identity token made for it,
+// and the server checks that token before signing the customer in.
+const String _googleWebClientId = '350847558184-20vr5e1e5fch3f2vqenrh707k0t3kgh6.apps.googleusercontent.com';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -56,6 +62,34 @@ class _LoginScreenState extends State<LoginScreen> {
       await _showSuccessAndEnter();
     } else {
       setState(() => _error = res['message'] ?? 'Login failed.');
+    }
+  }
+
+  Future<void> _google() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final gsi = GoogleSignIn(scopes: ['email'], serverClientId: _googleWebClientId);
+      await gsi.signOut(); // always show the account chooser
+      final account = await gsi.signIn();
+      if (account == null) { // the customer closed the Google window
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) throw Exception('no id token');
+      final res = await _api.googleLogin(idToken);
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (res['success'] == true) {
+        try { await NotificationService().initAndRegister(); } catch (e) { /* push is optional */ }
+        await _showSuccessAndEnter();
+      } else {
+        setState(() => _error = res['message'] ?? 'Google sign-in failed.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'Google sign-in failed. Please try again, or log in with your password.'; });
     }
   }
 
@@ -115,6 +149,21 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _loading ? null : _submit,
                 child: _loading ? const CircularProgressIndicator() : const Text('Login'),
               ),
+              if (Platform.isAndroid) ...[
+                const SizedBox(height: 14),
+                Row(children: const [
+                  Expanded(child: Divider()),
+                  Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or')),
+                  Expanded(child: Divider()),
+                ]),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _google,
+                  icon: const Icon(Icons.g_mobiledata, size: 34, color: Color(0xFF4285F4)),
+                  label: const Text('Continue with Google'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                ),
+              ],
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen())),
