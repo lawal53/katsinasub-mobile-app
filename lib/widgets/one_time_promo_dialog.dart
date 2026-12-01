@@ -32,60 +32,81 @@ class OneTimePromoManager {
     final actionType = '${popup['action_type'] ?? 'none'}';
     final actionValue = '${popup['action_value'] ?? ''}'.trim();
     final hasAction = actionType == 'link' || actionType == 'program';
+    final imageUrl = '${popup['image_url'] ?? ''}'.trim();
 
     await showDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
         final cs = Theme.of(ctx).colorScheme;
+        final mq = MediaQuery.of(ctx).size;
         return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (highlight.isNotEmpty)
-                  Align(
-                    alignment: Alignment.center,
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
-                      child: Text(highlight, style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+          child: ConstrainedBox(
+            // Never wider than 440 (tablets) and never taller than the screen: the whole popup scrolls if needed.
+            constraints: BoxConstraints(maxWidth: 440, maxHeight: mq.height * 0.85),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (imageUrl.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: ConstrainedBox(
+                          // The photo is scaled to fit inside the popup (never past its edges, at most 30% of the screen height).
+                          constraints: BoxConstraints(maxHeight: mq.height * 0.30),
+                          child: Image.network(
+                            imageUrl,
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            cacheWidth: 900,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.4)),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                FilledButton(
-                  onPressed: () async {
-                    Navigator.of(ctx).pop();
-                    if (!hasAction) return;
-                    if (actionType == 'program') {
-                      final pid = int.tryParse(actionValue) ?? 0;
-                      if (pid > 0) {
-                        rootContextPush(context, pid);
+                  if (highlight.isNotEmpty)
+                    Align(
+                      alignment: Alignment.center,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
+                        child: Text(highlight, style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+                      ),
+                    ),
+                  Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, height: 1.4)),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    onPressed: () async {
+                      Navigator.of(ctx).pop();
+                      if (!hasAction) return;
+                      if (actionType == 'program') {
+                        final pid = int.tryParse(actionValue) ?? 0;
+                        if (pid > 0) {
+                          rootContextPush(context, pid);
+                        }
+                      } else {
+                        // Only ordinary web links are ever opened from a popup.
+                        final uri = Uri.tryParse(actionValue);
+                        if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
                       }
-                    } else {
-                      // Only ordinary web links are ever opened from a popup.
-                      final uri = Uri.tryParse(actionValue);
-                      if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
-                    }
-                  },
-                  child: Text(buttonText.isNotEmpty ? buttonText : (hasAction ? 'Open' : 'Got it')),
-                ),
-                if (hasAction)
-                  TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
-              ],
+                    },
+                    child: Text(buttonText.isNotEmpty ? buttonText : (hasAction ? 'Open' : 'Got it')),
+                  ),
+                  if (hasAction)
+                    TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                ],
+              ),
             ),
           ),
         );
