@@ -157,11 +157,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   Expanded(child: Divider()),
                 ]),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
+                // Same look as the website's button: green outline, dark-green text, coloured Google "G".
+                OutlinedButton(
                   onPressed: _loading ? null : _google,
-                  icon: const Icon(Icons.g_mobiledata, size: 34, color: Color(0xFF4285F4)),
-                  label: const Text('Continue with Google'),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    foregroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF6EE7B7) : const Color(0xFF0B7D55),
+                    side: const BorderSide(color: Color(0x8C11A06B), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Image.asset('assets/google_g.png', width: 20, height: 20),
+                      const SizedBox(width: 10),
+                      const Text('Continue with Google'),
+                    ],
+                  ),
                 ),
               ],
               const SizedBox(height: 12),

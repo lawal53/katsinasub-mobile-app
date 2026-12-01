@@ -71,6 +71,25 @@ class _NotificationsScreenState extends State<NotificationsScreen>  with LiveRef
                                     Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
                                     const SizedBox(height: 3),
                                     LinkifiedText('${n['message']}', style: Theme.of(context).textTheme.bodyMedium),
+                                    if ((n['image_url'] ?? '').toString().isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(12),
+                                          child: ConstrainedBox(
+                                            // Fits the card on any phone or tablet: never wider than the card, never taller than 240.
+                                            constraints: const BoxConstraints(maxWidth: 480, maxHeight: 240),
+                                            child: Image.network(
+                                              n['image_url'].toString(),
+                                              fit: BoxFit.contain,
+                                              cacheWidth: 900,
+                                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: 6),
                                     Text(n['created_at'].toString().substring(5, 16), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                                   ],
