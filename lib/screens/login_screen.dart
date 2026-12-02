@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_sign_in/google_sign_in.dart';
 import '../services/pin_guard.dart';
 import '../l10n.dart';
@@ -87,9 +88,16 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         setState(() => _error = res['message'] ?? 'Google sign-in failed.');
       }
+    } on PlatformException catch (e) {
+      // Shows Google's own reason (for example "ApiException: 10") so a setup problem can be found quickly.
+      if (!mounted) return;
+      final detail = '${e.code}${e.message != null ? ' - ${e.message}' : ''}';
+      setState(() { _loading = false; _error = 'Google sign-in failed ($detail). Please try again, or log in with your password.'; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = 'Google sign-in failed. Please try again, or log in with your password.'; });
+      var detail = e.toString();
+      if (detail.length > 140) detail = detail.substring(0, 140);
+      setState(() { _loading = false; _error = 'Google sign-in failed ($detail). Please try again, or log in with your password.'; });
     }
   }
 
