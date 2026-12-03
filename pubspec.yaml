@@ -1,7 +1,7 @@
 name: vtu_mobile_app
 description: Mobile app starter for the VTU platform — shares the same accounts/database as the website via the api/v1/mobile/ REST API.
 publish_to: 'none'
-version: 1.0.4+10
+version: 1.0.4+6
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -23,6 +23,7 @@ dependencies:
   local_auth: ^2.3.0
   flutter_contacts: ^1.1.9+2
   share_plus: ^10.1.4
+  gal: ^2.3.0
 
 dev_dependencies:
   flutter_test:

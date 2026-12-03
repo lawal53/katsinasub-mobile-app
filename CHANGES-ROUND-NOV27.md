@@ -23,3 +23,7 @@
 ## App: Continue with Google
 - Login screen (Android): "Continue with Google" under Login. Uses the google_sign_in package; the server (api/v1/mobile/google-login.php) checks Google's token and signs in the EXISTING account with the same, verified email. No account is created.
 - Needs Android OAuth clients in Google Cloud (package com.katsinasub.app + the SHA-1 of the signing key) - see the instructions.
+
+## Receipt buttons + easier registration password
+- Receipt: the Balance Before/After card is gone (smaller receipt); two buttons: Share (share sheet) and Download (saves the receipt straight into the phone gallery, album KATSINASUB). Uses the gal package.
+- Register (website + app + app API): any 8 or more characters is accepted. The strength bar/warning stays as advice only.
