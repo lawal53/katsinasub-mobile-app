@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 import '../l10n.dart';
 import '../services/api_service.dart';
@@ -49,6 +51,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   Map<String, dynamic>? _data;
   bool _loading = true;
   bool _downloading = false;
+  bool _sharing = false;
 
   @override
   void initState() {
@@ -67,28 +70,55 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
   }
 
-  // Renders the receipt card (via the RepaintBoundary wrapped around it)
-  // to a PNG image, then hands it to the OS share sheet — from there the
-  // customer can pick "Save to device / Files", send it on WhatsApp, etc.
-  // No storage permission is needed since nothing is written to disk by
-  // the app itself; the OS share target handles saving.
-  Future<void> _downloadReceipt() async {
-    setState(() => _downloading = true);
-    try {
-      final boundary = _captureKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      // pixelRatio 3.0: a crisp, readable image on any screen size.
-      final image = await boundary.toImage(pixelRatio: 3.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      final bytes = byteData!.buffer.asUint8List();
+  // Draws the receipt card (the RepaintBoundary around it) as a crisp PNG image.
+  Future<Uint8List> _receiptPng() async {
+    final boundary = _captureKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 3.0);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData!.buffer.asUint8List();
+  }
 
-      final ref = widget.reference.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+  String get _safeRef => widget.reference.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+
+  // SHARE: opens the phone's share sheet (WhatsApp, Telegram, Files...).
+  Future<void> _shareReceipt() async {
+    setState(() => _sharing = true);
+    try {
+      final bytes = await _receiptPng();
       await Share.shareXFiles(
-        [XFile.fromData(bytes, name: 'katsinasub-receipt-$ref.png', mimeType: 'image/png')],
-        text: 'KATSINASUB Receipt — $ref',
+        [XFile.fromData(bytes, name: 'katsinasub-receipt-$_safeRef.png', mimeType: 'image/png')],
+        text: 'KATSINASUB Receipt - $_safeRef',
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not download the receipt. Please try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not share the receipt. Please try again.')));
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  // DOWNLOAD: saves the receipt straight into the phone's gallery (album "KATSINASUB") at once.
+  Future<void> _downloadReceipt() async {
+    setState(() => _downloading = true);
+    try {
+      if (!await Gal.hasAccess()) {
+        final ok = await Gal.requestAccess();
+        if (!ok) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Allow photo access in your phone settings to save the receipt.')));
+          return;
+        }
+      }
+      final bytes = await _receiptPng();
+      final file = File('${Directory.systemTemp.path}/katsinasub-receipt-$_safeRef.png');
+      await file.writeAsBytes(bytes, flush: true);
+      await Gal.putImage(file.path, album: 'KATSINASUB');
+      try { await file.delete(); } catch (_) {}
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Receipt saved to your gallery.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save the receipt. Please try again.')));
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -139,8 +169,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final cs = Theme.of(context).colorScheme;
     final bg = Theme.of(context).scaffoldBackgroundColor;
     final amount = _rowValue(rows, 'Amount');
-    final before = _rowValue(rows, 'Balance Before');
-    final after = _rowValue(rows, 'Balance After');
     final Color sc = status == 'refunded' ? const Color(0xFF2F6FED) : statusColor(status);
     final IconData sIcon = status == 'successful' || status == 'approved'
         ? Icons.check_circle
@@ -238,20 +266,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         ],
                       ),
                     ),
-                    if (before != null && after != null)
-                      Container(
-                        margin: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: const Color(0xFF11A06B).withOpacity(0.10), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF11A06B).withOpacity(0.35))),
-                        child: Row(
-                          children: [
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Balance Before', style: TextStyle(fontSize: 10.5, color: Colors.black54)), const SizedBox(height: 2), FittedBox(fit: BoxFit.scaleDown, child: Text(before, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)))])),
-                            const Icon(Icons.arrow_forward_rounded, color: Color(0xFF0B7D55)),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [const Text('Balance After', style: TextStyle(fontSize: 10.5, color: Colors.black54)), const SizedBox(height: 2), FittedBox(fit: BoxFit.scaleDown, child: Text(after, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0B7D55))))])),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     const Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                     const Padding(padding: EdgeInsets.fromLTRB(0, 2, 0, 12), child: Text('katsinasub.com', style: TextStyle(fontSize: 10, color: Colors.black45))),
                   ],
@@ -261,10 +276,26 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           ),
         ))),
         const SizedBox(height: 18),
-        FilledButton.icon(
-          onPressed: _downloading ? null : _downloadReceipt,
-          icon: _downloading ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download),
-          label: Text(_downloading ? 'Preparing...' : 'Download Receipt'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: (_sharing || _downloading) ? null : _shareReceipt,
+                icon: _sharing ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share),
+                label: const Text('Share'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: (_sharing || _downloading) ? null : _downloadReceipt,
+                icon: _downloading ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download),
+                label: Text(_downloading ? 'Saving...' : 'Download'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         TextButton.icon(

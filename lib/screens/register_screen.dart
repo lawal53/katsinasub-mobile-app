@@ -38,7 +38,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirm = true;
 
   Future<void> _submit() async {
-    final problem = passwordProblem(_password.text, username: _username.text.trim(), email: _email.text.trim(), phone: _phone.text.trim(), name: _fullName.text.trim());
+    // Any 8 or more characters is accepted; the card below is advice only.
+    final problem = _password.text.length < 8
+        ? 'Your password is too short. Use at least 8 characters.'
+        : (_password.text.length > 100 ? 'Your password is too long. Use at most 100 characters.' : null);
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -111,7 +114,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
-              'At least 8 characters, mixing letters and numbers (e.g. Kasuwa@2026). Simple passwords like 12345678 are not accepted.',
+              'Use at least 8 characters. A mix of letters and numbers is stronger (e.g. Kasuwa@2026), but any 8 characters will work.',
               style: TextStyle(fontSize: 12, height: 1.35),
             ),
           ),
