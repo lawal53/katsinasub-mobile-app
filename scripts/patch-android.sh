@@ -170,6 +170,10 @@ if [ -n "$MAIN_ACTIVITY" ]; then
 fi
 
 ANDROID_MANIFEST="android/app/src/main/AndroidManifest.xml"
+# Saving receipts to the gallery on Android 9 and older needs this permission (newer phones do not).
+if [ -f "$ANDROID_MANIFEST" ] && ! grep -q "WRITE_EXTERNAL_STORAGE" "$ANDROID_MANIFEST"; then
+  perl -0777 -pi -e 's/(<manifest[^>]*>)/$1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" \/>/s' "$ANDROID_MANIFEST"
+fi
 if [ -f "$ANDROID_MANIFEST" ] && ! grep -q "USE_BIOMETRIC" "$ANDROID_MANIFEST"; then
   perl -0777 -pi -e 's/(<manifest[^>]*>)/$1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC" \/>/s' "$ANDROID_MANIFEST"
 fi
