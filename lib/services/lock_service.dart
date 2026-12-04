@@ -4,6 +4,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_service.dart';
+import 'purchase_pin_service.dart';
 
 enum BiometricUnlockResult { ok, canceled, error, invalidated }
 
@@ -186,6 +187,7 @@ class LockService {
       await disableBiometric();
       await _secureStorage.delete(key: _kLastPinVerifyKey);
       await _secureStorage.delete(key: _kBackgroundedAtKey);
+      await PurchasePinService().disable(); // the purchase fingerprint (and the PIN saved for it) leaves the phone too
     } catch (_) {
       // Never block a login/logout because storage was slow.
     }

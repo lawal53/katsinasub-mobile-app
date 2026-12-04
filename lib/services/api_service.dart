@@ -479,7 +479,18 @@ class ApiService {
 
   // ---- Notifications ----
   Future<Map<String, dynamic>> notifications() async {
-    return _getCached('notifications', Uri.parse('$baseUrl/notifications.php'), ttl: const Duration(seconds: 25), soft: const Duration(seconds: 15));
+    // ?peek=1: reading in the background must not mark the notifications as read (that would hide the bell badge).
+    return _getCached('notifications', Uri.parse('$baseUrl/notifications.php?peek=1'), ttl: const Duration(seconds: 25), soft: const Duration(seconds: 15));
+  }
+
+  /// Called when the customer opens the notifications screen: marks them read on the server,
+  /// then refreshes the bell badge.
+  Future<void> markNotificationsRead() async {
+    try {
+      await http.get(Uri.parse('$baseUrl/notifications.php'), headers: await _authHeaders()).timeout(const Duration(seconds: 12));
+      await me(forceRefresh: true);
+    } catch (_) {}
+    ApiCache.notifyChanged();
   }
 
   // ---- Fund Wallet ----
