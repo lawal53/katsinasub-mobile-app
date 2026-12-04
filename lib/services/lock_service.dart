@@ -179,6 +179,18 @@ class LockService {
     await _recordPinVerified();
   }
 
+  /// Called when a customer logs out or signs in: the fingerprint setting on this phone is forgotten,
+  /// so after the next login it has to be set up again (nobody else's fingerprint keeps working).
+  Future<void> clearForNewSession() async {
+    try {
+      await disableBiometric();
+      await _secureStorage.delete(key: _kLastPinVerifyKey);
+      await _secureStorage.delete(key: _kBackgroundedAtKey);
+    } catch (_) {
+      // Never block a login/logout because storage was slow.
+    }
+  }
+
   Future<void> disableBiometric() async {
     await _secureStorage.delete(key: _kBiometricEnabledKey);
     await _secureStorage.delete(key: _kBiometricSignatureKey);

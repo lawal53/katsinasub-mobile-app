@@ -65,6 +65,7 @@ class ApiService {
     final data = jsonDecode(res.body);
     if (data['success'] == true) {
       await _storage.write(key: 'auth_token', value: data['token']);
+      await LockService.instance.clearForNewSession(); // a new sign-in must set the fingerprint up again
       ApiCache.clear(); // nothing fetched before this login may be reused
     }
     return data;
@@ -88,6 +89,7 @@ class ApiService {
     final data = jsonDecode(res.body);
     if (data['success'] == true) {
       await _storage.write(key: 'auth_token', value: data['token']);
+      await LockService.instance.clearForNewSession(); // a new sign-in must set the fingerprint up again
       ApiCache.clear(); // nothing fetched before this login may be reused
     }
     return data;
@@ -106,6 +108,7 @@ class ApiService {
     final data = jsonDecode(res.body);
     if (data['success'] == true) {
       await _storage.write(key: 'auth_token', value: data['token']);
+      await LockService.instance.clearForNewSession(); // a new sign-in must set the fingerprint up again
       ApiCache.clear(); // nothing fetched before this login may be reused
     }
     return data;
@@ -121,6 +124,7 @@ class ApiService {
       await _storage.delete(key: 'auth_token');
       ApiCache.clear();
       LockService.instance.resetSessionUnlock();
+      await LockService.instance.clearForNewSession(); // the fingerprint leaves this phone at logout
     }
   }
 
