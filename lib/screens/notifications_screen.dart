@@ -26,6 +26,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>  with LiveRef
     _api.notifications().then((res) {
       if (mounted) setState(() => _notes = res['success'] == true ? res['notifications'] : (_notes ?? []));
     });
+    // Now that the customer is looking at them, mark them as read (the bell badge then clears).
+    _api.markNotificationsRead();
   }
 
   @override

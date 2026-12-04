@@ -218,9 +218,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     // EVERY receipt has this same shape and size, whatever was bought (the same proportions as a bank receipt).
     // If a receipt has a lot of lines, the lines are shrunk a little to fit; the receipt itself never grows.
     const double receiptRatio = 656 / 952;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
       children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 330),
@@ -311,33 +314,47 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: (_sharing || _downloading) ? null : _shareReceipt,
-                icon: _sharing ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share),
-                label: const Text('Share'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: (_sharing || _downloading) ? null : _downloadReceipt,
-                icon: _downloading ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download),
-                label: Text(_downloading ? 'Saving...' : 'Download'),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        TextButton.icon(
-          onPressed: () => showSupportMenu(context),
-          icon: const Icon(Icons.support_agent),
-          label: const Text('Need help with this transaction?'),
+        // Share + Download sit at the bottom of the screen, always in reach of the thumb.
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: (_sharing || _downloading) ? null : _shareReceipt,
+                                icon: _sharing ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share),
+                                label: const Text('Share'),
+                                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: (_sharing || _downloading) ? null : _downloadReceipt,
+                                icon: _downloading ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download),
+                                label: Text(_downloading ? 'Saving...' : 'Download'),
+                                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () => showSupportMenu(context),
+                          icon: const Icon(Icons.support_agent),
+                          label: const Text('Need help with this transaction?'),
+                        ),
+              ],
+            ),
+          ),
         ),
       ],
     );
