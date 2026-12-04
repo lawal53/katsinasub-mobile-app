@@ -52,6 +52,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   bool _loading = true;
   bool _downloading = false;
   bool _sharing = false;
+  bool _forCapture = false; // true only while the picture is taken (hides the little copy icons)
 
   @override
   void initState() {
@@ -72,10 +73,16 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
 
   // Draws the receipt card (the RepaintBoundary around it) as a crisp PNG image.
   Future<Uint8List> _receiptPng() async {
-    final boundary = _captureKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 3.0);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
+    setState(() => _forCapture = true);
+    await WidgetsBinding.instance.endOfFrame; // wait until the receipt is redrawn without the copy icons
+    try {
+      final boundary = _captureKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      return byteData!.buffer.asUint8List();
+    } finally {
+      if (mounted) setState(() => _forCapture = false);
+    }
   }
 
   String get _safeRef => widget.reference.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
@@ -143,9 +150,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return null;
   }
 
+  // The dashed line with the two half-circle notches. Kept thin so the receipt stays short.
   Widget _dashedDivider(Color notch) {
     return SizedBox(
-      height: 22,
+      height: 16,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -156,8 +164,35 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               children: List.generate(n, (_) => Container(width: 5, height: 1.5, color: Colors.black26)),
             );
           }),
-          Positioned(left: -11, child: Container(width: 22, height: 22, decoration: BoxDecoration(color: notch, shape: BoxShape.circle))),
-          Positioned(right: -11, child: Container(width: 22, height: 22, decoration: BoxDecoration(color: notch, shape: BoxShape.circle))),
+          Positioned(left: -24, child: Container(width: 16, height: 16, decoration: BoxDecoration(color: notch, shape: BoxShape.circle))),
+          Positioned(right: -24, child: Container(width: 16, height: 16, decoration: BoxDecoration(color: notch, shape: BoxShape.circle))),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(dynamic r) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 4, child: Text('${r['label']}', style: const TextStyle(color: Colors.black54, fontSize: 11.5))),
+          Expanded(
+            flex: 6,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Flexible(child: SelectableText('${r['value']}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5))),
+                if (r['copy'] == true && !_forCapture)
+                  InkWell(
+                    onTap: () => _copy('${r['value']}'),
+                    child: const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.copy, size: 15)),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -173,108 +208,109 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final IconData sIcon = status == 'successful' || status == 'approved'
         ? Icons.check_circle
         : (status == 'failed' || status == 'rejected' ? Icons.cancel : (status == 'refunded' ? Icons.undo_rounded : Icons.hourglass_top_rounded));
-    final shown = rows.where((r) => r is Map && !['Amount', 'Balance Before', 'Balance After'].contains(r['label'])).toList();
+    final title = '${_data!['title']}';
+    // The type is already the title and the amount is already big, so they are not repeated in the list.
+    final shown = rows.where((r) =>
+        r is Map &&
+        !['Amount', 'Balance Before', 'Balance After'].contains(r['label']) &&
+        !(r['label'] == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase())).toList();
 
+    // EVERY receipt has this same shape and size, whatever was bought (the same proportions as a bank receipt).
+    // If a receipt has a lot of lines, the lines are shrunk a little to fit; the receipt itself never grows.
+    const double receiptRatio = 656 / 952;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 330), // compact, OPay-style receipt width
-          child: RepaintBoundary(
-          key: _captureKey,
-          child: Container(
-            // A plain, solid background is required for the capture.
-            color: bg,
-            padding: const EdgeInsets.all(4),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 330),
+            child: RepaintBoundary(
+              key: _captureKey,
               child: Container(
-                color: cs.surface,
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 37),
-                      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A1B36), Color(0xFF0B7D55), Color(0xFF12A06B)])),
+                // A plain, solid background is required for the capture.
+                color: bg,
+                padding: const EdgeInsets.all(4),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: AspectRatio(
+                    aspectRatio: receiptRatio,
+                    child: Container(
+                      color: cs.surface,
                       child: Column(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                            child: Image.asset('assets/logo.png', width: 32, height: 32, fit: BoxFit.contain),
+                            width: double.infinity,
+                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A1B36), Color(0xFF0B7D55), Color(0xFF12A06B)])),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                                  child: Image.asset('assets/logo.png', width: 26, height: 26, fit: BoxFit.contain),
+                                ),
+                                const SizedBox(width: 8),
+                                const Text('KATSINASUB', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white, letterSpacing: 0.8)),
+                                const Spacer(),
+                                const Text('Transaction Receipt', style: TextStyle(fontSize: 11, color: Colors.white70)),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 5),
-                          const Text('KATSINASUB', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Colors.white, letterSpacing: 1)),
-                          const Text('RC 9716377', style: TextStyle(fontSize: 10, color: Colors.white70)),
-                        ],
-                      ),
-                    ),
-                    Transform.translate(
-                      offset: const Offset(0, -27),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 54, height: 54,
-                            decoration: BoxDecoration(color: cs.surface, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 12, offset: const Offset(0, 4))]),
-                            child: Icon(sIcon, size: 36, color: sc),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                            decoration: BoxDecoration(color: sc.withOpacity(0.13), borderRadius: BorderRadius.circular(20)),
-                            child: Text(statusLabel(status).toUpperCase(), style: TextStyle(color: sc, fontWeight: FontWeight.w900, letterSpacing: 0.5, fontSize: 11)),
-                          ),
-                          const SizedBox(height: 6),
-                          Text('${_data!['title']}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                          if (amount != null) ...[
-                            const SizedBox(height: 4),
-                            Text(amount, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
-                          ],
-                        ],
-                      ),
-                    ),
-                    Transform.translate(offset: const Offset(0, -22), child: _dashedDivider(bg)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
-                      child: Column(
-                        children: [
-                          for (final r in shown)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 5),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 4, child: Text('${r['label']}', style: const TextStyle(color: Colors.black54, fontSize: 12))),
-                                  Expanded(
-                                    flex: 6,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Flexible(child: SelectableText('${r['value']}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                        if (r['copy'] == true)
-                                          InkWell(
-                                            onTap: () => _copy('${r['value']}'),
-                                            child: const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.copy, size: 16)),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                            child: Column(
+                              children: [
+                                Text(title.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                                if (amount != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(amount, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
                                 ],
+                                const SizedBox(height: 2),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(sIcon, size: 16, color: sc),
+                                    const SizedBox(width: 4),
+                                    Text(statusLabel(status), style: TextStyle(color: sc, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          _dashedDivider(bg),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                              child: LayoutBuilder(
+                                builder: (context, c) => FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.topCenter,
+                                  child: SizedBox(
+                                    width: c.maxWidth,
+                                    child: Column(children: [for (final r in shown) _row(r)]),
+                                  ),
+                                ),
                               ),
                             ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(0, 4, 0, 10),
+                            child: Column(
+                              children: [
+                                Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+                                Text('katsinasub.com', style: TextStyle(fontSize: 9.5, color: Colors.black45)),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                    const Padding(padding: EdgeInsets.fromLTRB(0, 2, 0, 12), child: Text('katsinasub.com', style: TextStyle(fontSize: 10, color: Colors.black45))),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ))),
+        ),
         const SizedBox(height: 18),
         Row(
           children: [
