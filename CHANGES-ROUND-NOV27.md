@@ -31,3 +31,8 @@
 ## Fixed-size receipt, duplicate PIN, fingerprint cleared on logout
 - Receipt: every receipt now has the SAME size and shape (656:952, like the OPay receipt) whatever was bought; thinner space around the dashed line; smaller header; the "Transaction Type" row is dropped when it only repeats the title; if a receipt has very many lines they shrink a little to fit, the receipt itself never grows. The copy icons are hidden in the saved/shared picture.
 - Fingerprint: logging out (and every new sign-in) now clears the fingerprint setting from the phone; after logging in again it must be set up again.
+
+## Round: purchase fingerprint, bell badge, receipt buttons
+- Purchase fingerprint (and the PIN saved for it) is now also removed at logout / new sign-in, like the login fingerprint.
+- Bell badge: the app's background refresh no longer marks notifications as read (notifications.php?peek=1); they are marked read only when the notifications screen is opened.
+- Receipt: Share and Download are pinned to the bottom of the screen.
