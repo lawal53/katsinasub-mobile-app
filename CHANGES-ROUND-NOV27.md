@@ -27,3 +27,7 @@
 ## Receipt buttons + easier registration password
 - Receipt: the Balance Before/After card is gone (smaller receipt); two buttons: Share (share sheet) and Download (saves the receipt straight into the phone gallery, album KATSINASUB). Uses the gal package.
 - Register (website + app + app API): any 8 or more characters is accepted. The strength bar/warning stays as advice only.
+
+## Fixed-size receipt, duplicate PIN, fingerprint cleared on logout
+- Receipt: every receipt now has the SAME size and shape (656:952, like the OPay receipt) whatever was bought; thinner space around the dashed line; smaller header; the "Transaction Type" row is dropped when it only repeats the title; if a receipt has very many lines they shrink a little to fit, the receipt itself never grows. The copy icons are hidden in the saved/shared picture.
+- Fingerprint: logging out (and every new sign-in) now clears the fingerprint setting from the phone; after logging in again it must be set up again.
