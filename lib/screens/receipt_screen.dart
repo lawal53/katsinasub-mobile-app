@@ -298,8 +298,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final bool isAirtime = upperTitle == 'AIRTIME';
     final bool isExam = upperTitle.contains('EXAM');
     final bool isWithdraw = upperTitle.contains('WITHDRAW');
-    final bool isWalletCredit = upperTitle.contains('WALLET') || upperTitle.contains('FUND') || upperTitle.contains('CREDIT');
-    final bool isTransferOrWithdraw = upperTitle.contains('TRANSFER') || isWithdraw || isWalletCredit;
+    final bool isAdminCredit = upperTitle.contains('ADMIN') && upperTitle.contains('CREDIT');
+    final bool isAdminDebit = upperTitle.contains('ADMIN') && upperTitle.contains('DEBIT');
+    final bool isWalletCredit = upperTitle.contains('WALLET') || upperTitle.contains('FUND') || (upperTitle.contains('CREDIT') && !isAdminCredit);
+    final bool isTransferOrWithdraw = upperTitle.contains('TRANSFER') || isWithdraw || isWalletCredit || isAdminCredit || isAdminDebit;
 
     final amount = _rowValue(rows, 'Amount');
     final description = _rowValue(rows, 'Description');
@@ -326,8 +328,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final List<dynamic> shown = [];
 
     if (isTransferOrWithdraw) {
-      // Unified PalmPay-style Recipient + Sender layout for Transfer, Wallet Credit, and Withdraw.
-      String? recipientName = _rowValueByLabels(rows, ['Recipient', 'Account Name', 'Beneficiary', 'To', 'Receiver']);
+      // Recipient = person/wallet receiving funds; Sender = person/wallet sending funds.
+      String? recipientName = _rowValueByLabels(rows, ['Recipient', 'Account Name', 'Beneficiary', 'Customer', 'Customer Name', 'User', 'User Name', 'To', 'Receiver']);
       String? recipientBank = _rowValueByLabels(rows, ['Bank', 'Bank Name', 'Recipient Bank', 'Destination Bank']);
       String? recipientAcct = _rowValueByLabels(rows, ['Account Number', 'Virtual Account', 'Account No', 'Recipient Account']);
 
@@ -335,8 +337,30 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       String? senderBank = _rowValueByLabels(rows, ['Sender Bank', 'Source Bank', 'Channel', 'Gateway', 'Provider', 'Method']);
       String? senderAcct = _rowValueByLabels(rows, ['Sender Account', 'Source Account', 'Payer Account']);
 
-      if (isWithdraw) {
-        // For Withdraw: Sender is KATSINASUB (user wallet), Recipient is user's bank account.
+      final customerName = _rowValueByLabels(rows, ['Customer', 'Customer Name', 'User', 'User Name', 'Account Name', 'Beneficiary', 'Recipient']);
+
+      if (isAdminCredit) {
+        // Money enters customer's wallet from KATSINASUB / Admin
+        recipientName = customerName ?? recipientName;
+        if (recipientName == null && description != null && description.trim().isNotEmpty) {
+          final desc = description.trim();
+          final m = RegExp(r'^(?:Admin\s+credit\s+(?:to|for)|Credit\s+(?:to|for)|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+          recipientName = (m != null) ? m.group(1)!.trim() : desc;
+        }
+        recipientName ??= 'Customer';
+        senderName ??= 'KATSINASUB';
+      } else if (isAdminDebit) {
+        // Money leaves customer's wallet to KATSINASUB / Admin
+        senderName = customerName ?? senderName;
+        if (senderName == null && description != null && description.trim().isNotEmpty) {
+          final desc = description.trim();
+          final m = RegExp(r'^(?:Admin\s+debit\s+(?:from|on)|Debit\s+(?:from|on)|From)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+          senderName = (m != null) ? m.group(1)!.trim() : desc;
+        }
+        senderName ??= 'Customer';
+        recipientName ??= 'KATSINASUB';
+      } else if (isWithdraw) {
+        // Money leaves customer's wallet (KATSINASUB) to recipient bank account
         senderName ??= 'KATSINASUB';
         if (recipientName == null && description != null && description.trim().isNotEmpty) {
           final desc = description.trim();
@@ -345,7 +369,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         }
         recipientName ??= 'Bank Account';
       } else {
-        // For Transfer / Wallet Credit: Recipient is KATSINASUB (or specified recipient), Sender is payer / other user.
+        // Transfer / Wallet Credit: money enters wallet
         recipientName ??= 'KATSINASUB';
         if (senderName == null && description != null && description.trim().isNotEmpty) {
           final desc = description.trim();
@@ -396,7 +420,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         });
       }
 
-      // Include any extra non-duplicate rows (e.g., Narration / Remark / Fee) except handled fields, Reference, Time
       const handledLabels = {
         'Amount',
         'Type',
@@ -409,6 +432,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         'Recipient',
         'Account Name',
         'Beneficiary',
+        'Customer',
+        'Customer Name',
+        'User',
+        'User Name',
         'To',
         'Receiver',
         'Bank',
