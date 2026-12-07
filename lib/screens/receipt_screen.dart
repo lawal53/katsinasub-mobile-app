@@ -166,6 +166,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return null;
   }
 
+  String? _rowValueByLabels(List<dynamic> rows, List<String> labels) {
+    for (final label in labels) {
+      final val = _rowValue(rows, label);
+      if (val != null && val.trim().isNotEmpty) return val.trim();
+    }
+    return null;
+  }
+
   String? _extractFullAirtimeAmount(String? responseText, String? fallbackAmount) {
     if (responseText != null && responseText.trim().isNotEmpty) {
       // Matches currency amounts like ₦500.00, ₦500, NGN 500.00, or 500.00 inside Response text
@@ -179,6 +187,35 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       }
     }
     return fallbackAmount;
+  }
+
+  String? _extractExamName(List<dynamic> rows, String? description, String? response) {
+    // 1. Check explicit exam/network/provider rows first
+    final rowExam = _rowValueByLabels(rows, [
+      'Exam',
+      'Exam Type',
+      'Exam Name',
+      'Network / Provider',
+      'Provider',
+      'Network',
+    ]);
+    if (rowExam != null && rowExam.isNotEmpty) {
+      return rowExam.toUpperCase();
+    }
+
+    // 2. Check known Nigerian exam boards inside Description or Response
+    final combined = '${description ?? ''} ${response ?? ''}'.toUpperCase();
+    for (final exam in ['WAEC', 'NECO', 'NABTEB', 'NBAIS', 'JAMB']) {
+      if (RegExp(r'' + exam + r'').hasMatch(combined)) {
+        return exam;
+      }
+    }
+
+    // 3. Fallback to first word of description if available
+    if (description != null && description.trim().isNotEmpty) {
+      return description.trim().split(RegExp(r'\s+')).first.toUpperCase();
+    }
+    return null;
   }
 
   // The dashed line with the two half-circle notches. Kept thin so the receipt stays short.
@@ -236,18 +273,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final bg = Theme.of(context).scaffoldBackgroundColor;
 
     final title = '${_data!['title']}';
-    final bool isAirtime = title.trim().toUpperCase() == 'AIRTIME';
+    final upperTitle = title.trim().toUpperCase();
+    final bool isAirtime = upperTitle == 'AIRTIME';
+    final bool isExam = upperTitle.contains('EXAM');
+    final bool isTransferOrWithdraw = upperTitle.contains('TRANSFER') || upperTitle.contains('WITHDRAW');
 
     final amount = _rowValue(rows, 'Amount');
     final description = _rowValue(rows, 'Description');
     final response = _rowValue(rows, 'Response');
 
     final String fullAirtimeAmount = _extractFullAirtimeAmount(response, amount) ?? (amount ?? '');
-    final String? topHighlight = isAirtime
-        ? (fullAirtimeAmount.isNotEmpty ? fullAirtimeAmount : amount)
-        : ((description != null && description.trim().isNotEmpty && description.trim().toLowerCase() != 'airtime')
-            ? description
-            : amount);
+    final String? examName = isExam ? _extractExamName(rows, description, response) : null;
+
+    final String? topHighlight = isTransferOrWithdraw
+        ? amount
+        : isAirtime
+            ? (fullAirtimeAmount.isNotEmpty ? fullAirtimeAmount : amount)
+            : isExam
+                ? (examName ?? description ?? amount)
+                : ((description != null && description.trim().isNotEmpty && description.trim().toLowerCase() != 'airtime')
+                    ? description
+                    : amount);
 
     final Color sc = status == 'refunded' ? const Color(0xFF2F6FED) : statusColor(status);
     final IconData sIcon = status == 'successful' || status == 'approved'
@@ -261,9 +307,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       if (['Balance Before', 'Balance After'].contains(label)) continue;
       if (label == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase()) continue;
 
-      if (isAirtime) {
-        // Keep Amount as the discounted wallet amount in the list, and hide Description if present.
+      if (isTransferOrWithdraw) {
+        // Original behavior: Amount is shown big at the top, so omit it from the rows list, keep Description in the list.
+        if (label == 'Amount') continue;
+        shown.add(r);
+      } else if (isAirtime) {
         if (label == 'Description') continue;
+        shown.add(r);
+      } else if (isExam) {
+        // Keep Description, Amount, PIN, etc. visible in the list while showing Exam Name at the top.
         shown.add(r);
       } else {
         final bool hasDescription = description != null && description.trim().isNotEmpty;
