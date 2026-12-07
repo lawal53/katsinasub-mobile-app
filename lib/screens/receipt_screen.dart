@@ -166,6 +166,21 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return null;
   }
 
+  String? _extractFullAirtimeAmount(String? responseText, String? fallbackAmount) {
+    if (responseText != null && responseText.trim().isNotEmpty) {
+      // Matches currency amounts like ₦500.00, ₦500, NGN 500.00, or 500.00 inside Response text
+      final match = RegExp(r'(?:₦|NGN\s*)?\d[\d,]*(?:\.\d+)?', caseSensitive: false).firstMatch(responseText);
+      if (match != null) {
+        final raw = match.group(0)!.trim();
+        if (raw.startsWith('₦') || raw.toUpperCase().startsWith('NGN')) {
+          return raw;
+        }
+        return '₦$raw';
+      }
+    }
+    return fallbackAmount;
+  }
+
   // The dashed line with the two half-circle notches. Kept thin so the receipt stays short.
   Widget _dashedDivider(Color notch) {
     return SizedBox(
@@ -220,17 +235,24 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final cs = Theme.of(context).colorScheme;
     final bg = Theme.of(context).scaffoldBackgroundColor;
 
+    final title = '${_data!['title']}';
+    final bool isAirtime = title.trim().toUpperCase() == 'AIRTIME';
+
     final amount = _rowValue(rows, 'Amount');
     final description = _rowValue(rows, 'Description');
-    final bool hasDescription = description != null && description.trim().isNotEmpty;
+    final response = _rowValue(rows, 'Response');
 
-    final String? topHighlight = hasDescription ? description : amount;
+    final String fullAirtimeAmount = _extractFullAirtimeAmount(response, amount) ?? (amount ?? '');
+    final String? topHighlight = isAirtime
+        ? (fullAirtimeAmount.isNotEmpty ? fullAirtimeAmount : amount)
+        : ((description != null && description.trim().isNotEmpty && description.trim().toLowerCase() != 'airtime')
+            ? description
+            : amount);
 
     final Color sc = status == 'refunded' ? const Color(0xFF2F6FED) : statusColor(status);
     final IconData sIcon = status == 'successful' || status == 'approved'
         ? Icons.check_circle
         : (status == 'failed' || status == 'rejected' ? Icons.cancel : (status == 'refunded' ? Icons.undo_rounded : Icons.hourglass_top_rounded));
-    final title = '${_data!['title']}';
 
     final List<dynamic> shown = [];
     for (final r in rows) {
@@ -239,21 +261,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       if (['Balance Before', 'Balance After'].contains(label)) continue;
       if (label == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase()) continue;
 
-      if (hasDescription) {
+      if (isAirtime) {
+        // Keep Amount as the discounted wallet amount in the list, and hide Description if present.
         if (label == 'Description') continue;
-        if (label == 'Amount') {
-          shown.add({
-            ...r,
-            'label': 'Amount',
-            'value': amount ?? '${r['value']}',
-          });
-          continue;
-        }
+        shown.add(r);
       } else {
-        if (label == 'Amount') continue;
+        final bool hasDescription = description != null && description.trim().isNotEmpty;
+        if (hasDescription) {
+          if (label == 'Description') continue;
+          if (label == 'Amount') {
+            shown.add({
+              ...r,
+              'label': 'Amount',
+              'value': amount ?? '${r['value']}',
+            });
+            continue;
+          }
+        } else {
+          if (label == 'Amount') continue;
+        }
+        shown.add(r);
       }
-
-      shown.add(r);
     }
 
     // EVERY receipt has this same shape and size, whatever was bought (the same proportions as a bank receipt).
