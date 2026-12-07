@@ -174,6 +174,36 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return null;
   }
 
+  /// Extracts both parties (sender & recipient) when a description or string
+  /// contains a separator like "from ... to ...", "-> ", " - ", or " / ".
+  Map<String, String>? _splitTwoParties(String? text) {
+    if (text == null || text.trim().isEmpty) return null;
+    final t = text.trim();
+
+    // Pattern 1: "from <Sender> to <Recipient>" or "Transfer from <Sender> to <Recipient>"
+    final fromTo = RegExp(
+      r'^(?:Transfer\s+|Payment\s+|Wallet\s+|Admin\s+)?from\s+(.+?)\s+to\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(t);
+    if (fromTo != null) {
+      return {
+        'sender': fromTo.group(1)!.trim(),
+        'recipient': fromTo.group(2)!.trim(),
+      };
+    }
+
+    // Pattern 2: "<Sender> -> <Recipient>" or "<Sender> => <Recipient>"
+    final arrow = RegExp(r'^(.+?)\s*(?:->|=>|→)\s*(.+)$').firstMatch(t);
+    if (arrow != null) {
+      return {
+        'sender': arrow.group(1)!.trim(),
+        'recipient': arrow.group(2)!.trim(),
+      };
+    }
+
+    return null;
+  }
+
   String? _extractFullAirtimeAmount(String? responseText, String? fallbackAmount) {
     if (responseText != null && responseText.trim().isNotEmpty) {
       // Matches currency amounts like ₦500.00, ₦500, NGN 500.00, or 500.00 inside Response text
@@ -328,63 +358,87 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final List<dynamic> shown = [];
 
     if (isTransferOrWithdraw) {
-      // Recipient = person/wallet receiving funds; Sender = person/wallet sending funds.
-      String? recipientName = _rowValueByLabels(rows, ['Recipient', 'Account Name', 'Beneficiary', 'Customer', 'Customer Name', 'User', 'User Name', 'To', 'Receiver']);
+      // Extract both parties directly from rows / description / response without substituting KATSINASUB for a missing customer.
+      String? recipientName = _rowValueByLabels(rows, [
+        'Recipient',
+        'Recipient Name',
+        'Receiver',
+        'Receiver Name',
+        'Beneficiary',
+        'Beneficiary Name',
+        'To',
+        'To Customer',
+        'To User',
+        'Customer To',
+        'Account Name',
+      ]);
       String? recipientBank = _rowValueByLabels(rows, ['Bank', 'Bank Name', 'Recipient Bank', 'Destination Bank']);
       String? recipientAcct = _rowValueByLabels(rows, ['Account Number', 'Virtual Account', 'Account No', 'Recipient Account']);
 
-      String? senderName = _rowValueByLabels(rows, ['Sender', 'Sender Name', 'Payer', 'From', 'Paid By']);
+      String? senderName = _rowValueByLabels(rows, [
+        'Sender',
+        'Sender Name',
+        'Payer',
+        'Payer Name',
+        'From',
+        'From Customer',
+        'From User',
+        'Customer From',
+        'Paid By',
+      ]);
       String? senderBank = _rowValueByLabels(rows, ['Sender Bank', 'Source Bank', 'Channel', 'Gateway', 'Provider', 'Method']);
       String? senderAcct = _rowValueByLabels(rows, ['Sender Account', 'Source Account', 'Payer Account']);
 
-      final customerName = _rowValueByLabels(rows, ['Customer', 'Customer Name', 'User', 'User Name', 'Account Name', 'Beneficiary', 'Recipient']);
+      // Check if both sender and recipient appear together in description or response
+      final splitParties = _splitTwoParties(description) ?? _splitTwoParties(response);
+      if (splitParties != null) {
+        senderName ??= splitParties['sender'];
+        recipientName ??= splitParties['recipient'];
+      }
 
+      // Check dedicated two-customer labels if backend provides them separately
+      final firstCustomer = _rowValueByLabels(rows, ['Sender Customer', 'Source Customer', 'From Account', 'Sender Wallet']);
+      final secondCustomer = _rowValueByLabels(rows, ['Recipient Customer', 'Destination Customer', 'To Account', 'Recipient Wallet']);
+      senderName ??= firstCustomer;
+      recipientName ??= secondCustomer;
+
+      // Single customer/user label fallback based on direction
+      final singleCustomer = _rowValueByLabels(rows, ['Customer', 'Customer Name', 'User', 'User Name']);
       if (isAdminCredit) {
-        // Money enters customer's wallet from KATSINASUB / Admin
-        recipientName = customerName ?? recipientName;
+        recipientName ??= singleCustomer;
         if (recipientName == null && description != null && description.trim().isNotEmpty) {
-          final desc = description.trim();
-          final m = RegExp(r'^(?:Admin\s+credit\s+(?:to|for)|Credit\s+(?:to|for)|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
-          recipientName = (m != null) ? m.group(1)!.trim() : desc;
+          final m = RegExp(r'^(?:Admin\s+credit\s+(?:to|for)|Credit\s+(?:to|for)|To)\s+(.+)$', caseSensitive: false).firstMatch(description.trim());
+          recipientName = (m != null) ? m.group(1)!.trim() : description.trim();
         }
-        recipientName ??= 'Customer';
-        senderName ??= 'KATSINASUB';
       } else if (isAdminDebit) {
-        // Money leaves customer's wallet to KATSINASUB / Admin
-        senderName = customerName ?? senderName;
+        senderName ??= singleCustomer;
         if (senderName == null && description != null && description.trim().isNotEmpty) {
-          final desc = description.trim();
-          final m = RegExp(r'^(?:Admin\s+debit\s+(?:from|on)|Debit\s+(?:from|on)|From)\s+(.+)$', caseSensitive: false).firstMatch(desc);
-          senderName = (m != null) ? m.group(1)!.trim() : desc;
+          final m = RegExp(r'^(?:Admin\s+debit\s+(?:from|on)|Debit\s+(?:from|on)|From)\s+(.+)$', caseSensitive: false).firstMatch(description.trim());
+          senderName = (m != null) ? m.group(1)!.trim() : description.trim();
         }
-        senderName ??= 'Customer';
-        recipientName ??= 'KATSINASUB';
       } else if (isWithdraw) {
-        // Money leaves customer's wallet (KATSINASUB) to recipient bank account
-        senderName ??= 'KATSINASUB';
         if (recipientName == null && description != null && description.trim().isNotEmpty) {
-          final desc = description.trim();
-          final m = RegExp(r'^(?:Withdraw(?:al)?\s+to|Transfer\s+to|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
-          recipientName = (m != null) ? m.group(1)!.trim() : desc;
+          final m = RegExp(r'^(?:Withdraw(?:al)?\s+to|Transfer\s+to|To)\s+(.+)$', caseSensitive: false).firstMatch(description.trim());
+          recipientName = (m != null) ? m.group(1)!.trim() : description.trim();
         }
-        recipientName ??= 'Bank Account';
+        senderName ??= singleCustomer;
       } else {
-        // Transfer / Wallet Credit: money enters wallet
-        recipientName ??= 'KATSINASUB';
-        if (senderName == null && description != null && description.trim().isNotEmpty) {
+        if (description != null && description.trim().isNotEmpty) {
           final desc = description.trim();
-          final m = RegExp(r'^(?:Transfer\s+from|Payment\s+from|Received\s+from|From)\s+(.+)$', caseSensitive: false).firstMatch(desc);
-          if (m != null) {
-            senderName = m.group(1)!.trim();
+          final fromMatch = RegExp(r'^(?:Transfer\s+from|Payment\s+from|Received\s+from|From)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+          final toMatch = RegExp(r'^(?:Transfer\s+to|Sent\s+to|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+          if (fromMatch != null) {
+            senderName ??= fromMatch.group(1)!.trim();
+            recipientName ??= singleCustomer;
+          } else if (toMatch != null) {
+            recipientName ??= toMatch.group(1)!.trim();
+            senderName ??= singleCustomer;
           } else {
-            final toMatch = RegExp(r'^(?:Transfer\s+to|Sent\s+to|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
-            if (toMatch != null && recipientName == 'KATSINASUB') {
-              recipientName = toMatch.group(1)!.trim();
-              senderName = 'KATSINASUB';
-            } else {
-              senderName = desc;
-            }
+            senderName ??= desc;
+            recipientName ??= singleCustomer;
           }
+        } else {
+          recipientName ??= singleCustomer;
         }
       }
 
@@ -406,11 +460,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         senderSub = senderAcct;
       }
 
-      shown.add({
-        'label': 'Recipient',
-        'value': recipientName,
-        if (recipientSub != null) 'subtitle': recipientSub,
-      });
+      if (recipientName != null && recipientName.isNotEmpty) {
+        shown.add({
+          'label': 'Recipient',
+          'value': recipientName,
+          if (recipientSub != null) 'subtitle': recipientSub,
+        });
+      }
 
       if (senderName != null && senderName.isNotEmpty) {
         shown.add({
@@ -430,14 +486,28 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         'Balance Before',
         'Balance After',
         'Recipient',
-        'Account Name',
+        'Recipient Name',
+        'Receiver',
+        'Receiver Name',
         'Beneficiary',
+        'Beneficiary Name',
+        'Account Name',
         'Customer',
         'Customer Name',
         'User',
         'User Name',
+        'Sender Customer',
+        'Source Customer',
+        'From Account',
+        'Sender Wallet',
+        'Recipient Customer',
+        'Destination Customer',
+        'To Account',
+        'Recipient Wallet',
         'To',
-        'Receiver',
+        'To Customer',
+        'To User',
+        'Customer To',
         'Bank',
         'Bank Name',
         'Recipient Bank',
@@ -449,7 +519,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         'Sender',
         'Sender Name',
         'Payer',
+        'Payer Name',
         'From',
+        'From Customer',
+        'From User',
+        'Customer From',
         'Paid By',
         'Sender Bank',
         'Source Bank',
