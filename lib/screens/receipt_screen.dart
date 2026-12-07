@@ -240,6 +240,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   }
 
   Widget _row(dynamic r) {
+    final String? subtitle = r['subtitle'] != null ? '${r['subtitle']}' : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -252,7 +253,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(child: SelectableText('${r['value']}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5))),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SelectableText(
+                        '${r['value']}',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
+                      ),
+                      if (subtitle != null && subtitle.trim().isNotEmpty) ...[
+                        const SizedBox(height: 1.5),
+                        SelectableText(
+                          subtitle,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(color: Colors.black45, fontSize: 10, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
                 if (r['copy'] == true && !_forCapture)
                   InkWell(
                     onTap: () => _copy('${r['value']}'),
@@ -276,7 +297,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final upperTitle = title.trim().toUpperCase();
     final bool isAirtime = upperTitle == 'AIRTIME';
     final bool isExam = upperTitle.contains('EXAM');
-    final bool isTransferOrWithdraw = upperTitle.contains('TRANSFER') || upperTitle.contains('WITHDRAW');
+    final bool isWithdraw = upperTitle.contains('WITHDRAW');
+    final bool isWalletCredit = upperTitle.contains('WALLET') || upperTitle.contains('FUND') || upperTitle.contains('CREDIT');
+    final bool isTransferOrWithdraw = upperTitle.contains('TRANSFER') || isWithdraw || isWalletCredit;
 
     final amount = _rowValue(rows, 'Amount');
     final description = _rowValue(rows, 'Description');
@@ -301,38 +324,162 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         : (status == 'failed' || status == 'rejected' ? Icons.cancel : (status == 'refunded' ? Icons.undo_rounded : Icons.hourglass_top_rounded));
 
     final List<dynamic> shown = [];
-    for (final r in rows) {
-      if (r is! Map) continue;
-      final label = '${r['label']}';
-      if (['Balance Before', 'Balance After'].contains(label)) continue;
-      if (label == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase()) continue;
 
-      if (isTransferOrWithdraw) {
-        // Original behavior: Amount is shown big at the top, so omit it from the rows list, keep Description in the list.
-        if (label == 'Amount') continue;
-        shown.add(r);
-      } else if (isAirtime) {
-        if (label == 'Description') continue;
-        shown.add(r);
-      } else if (isExam) {
-        // Keep Description, Amount, PIN, etc. visible in the list while showing Exam Name at the top.
-        shown.add(r);
-      } else {
-        final bool hasDescription = description != null && description.trim().isNotEmpty;
-        if (hasDescription) {
-          if (label == 'Description') continue;
-          if (label == 'Amount') {
-            shown.add({
-              ...r,
-              'label': 'Amount',
-              'value': amount ?? '${r['value']}',
-            });
-            continue;
-          }
-        } else {
-          if (label == 'Amount') continue;
+    if (isTransferOrWithdraw) {
+      // Unified PalmPay-style Recipient + Sender layout for Transfer, Wallet Credit, and Withdraw.
+      String? recipientName = _rowValueByLabels(rows, ['Recipient', 'Account Name', 'Beneficiary', 'To', 'Receiver']);
+      String? recipientBank = _rowValueByLabels(rows, ['Bank', 'Bank Name', 'Recipient Bank', 'Destination Bank']);
+      String? recipientAcct = _rowValueByLabels(rows, ['Account Number', 'Virtual Account', 'Account No', 'Recipient Account']);
+
+      String? senderName = _rowValueByLabels(rows, ['Sender', 'Sender Name', 'Payer', 'From', 'Paid By']);
+      String? senderBank = _rowValueByLabels(rows, ['Sender Bank', 'Source Bank', 'Channel', 'Gateway', 'Provider', 'Method']);
+      String? senderAcct = _rowValueByLabels(rows, ['Sender Account', 'Source Account', 'Payer Account']);
+
+      if (isWithdraw) {
+        // For Withdraw: Sender is KATSINASUB (user wallet), Recipient is user's bank account.
+        senderName ??= 'KATSINASUB';
+        if (recipientName == null && description != null && description.trim().isNotEmpty) {
+          final desc = description.trim();
+          final m = RegExp(r'^(?:Withdraw(?:al)?\s+to|Transfer\s+to|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+          recipientName = (m != null) ? m.group(1)!.trim() : desc;
         }
+        recipientName ??= 'Bank Account';
+      } else {
+        // For Transfer / Wallet Credit: Recipient is KATSINASUB (or specified recipient), Sender is payer / other user.
+        recipientName ??= 'KATSINASUB';
+        if (senderName == null && description != null && description.trim().isNotEmpty) {
+          final desc = description.trim();
+          final m = RegExp(r'^(?:Transfer\s+from|Payment\s+from|Received\s+from|From)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+          if (m != null) {
+            senderName = m.group(1)!.trim();
+          } else {
+            final toMatch = RegExp(r'^(?:Transfer\s+to|Sent\s+to|To)\s+(.+)$', caseSensitive: false).firstMatch(desc);
+            if (toMatch != null && recipientName == 'KATSINASUB') {
+              recipientName = toMatch.group(1)!.trim();
+              senderName = 'KATSINASUB';
+            } else {
+              senderName = desc;
+            }
+          }
+        }
+      }
+
+      String? recipientSub;
+      if (recipientBank != null && recipientAcct != null) {
+        recipientSub = '$recipientBank | $recipientAcct';
+      } else if (recipientBank != null) {
+        recipientSub = recipientBank;
+      } else if (recipientAcct != null) {
+        recipientSub = recipientAcct;
+      }
+
+      String? senderSub;
+      if (senderBank != null && senderAcct != null) {
+        senderSub = '$senderBank | $senderAcct';
+      } else if (senderBank != null) {
+        senderSub = senderBank;
+      } else if (senderAcct != null) {
+        senderSub = senderAcct;
+      }
+
+      shown.add({
+        'label': 'Recipient',
+        'value': recipientName,
+        if (recipientSub != null) 'subtitle': recipientSub,
+      });
+
+      if (senderName != null && senderName.isNotEmpty) {
+        shown.add({
+          'label': 'Sender',
+          'value': senderName,
+          if (senderSub != null) 'subtitle': senderSub,
+        });
+      }
+
+      // Include any extra non-duplicate rows (e.g., Narration / Remark / Fee) except handled fields, Reference, Time
+      const handledLabels = {
+        'Amount',
+        'Type',
+        'Transaction Type',
+        'Description',
+        'Reference',
+        'Time',
+        'Balance Before',
+        'Balance After',
+        'Recipient',
+        'Account Name',
+        'Beneficiary',
+        'To',
+        'Receiver',
+        'Bank',
+        'Bank Name',
+        'Recipient Bank',
+        'Destination Bank',
+        'Account Number',
+        'Virtual Account',
+        'Account No',
+        'Recipient Account',
+        'Sender',
+        'Sender Name',
+        'Payer',
+        'From',
+        'Paid By',
+        'Sender Bank',
+        'Source Bank',
+        'Channel',
+        'Gateway',
+        'Provider',
+        'Method',
+        'Sender Account',
+        'Source Account',
+        'Payer Account',
+      };
+
+      for (final r in rows) {
+        if (r is! Map) continue;
+        final label = '${r['label']}';
+        if (handledLabels.contains(label)) continue;
         shown.add(r);
+      }
+
+      // Reference & Time at the bottom
+      for (final r in rows) {
+        if (r is! Map) continue;
+        final label = '${r['label']}';
+        if (label == 'Reference' || label == 'Time') {
+          shown.add(r);
+        }
+      }
+    } else {
+      for (final r in rows) {
+        if (r is! Map) continue;
+        final label = '${r['label']}';
+        if (['Balance Before', 'Balance After'].contains(label)) continue;
+        if (label == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase()) continue;
+
+        if (isAirtime) {
+          if (label == 'Description') continue;
+          shown.add(r);
+        } else if (isExam) {
+          // Keep Description, Amount, PIN, etc. visible in the list while showing Exam Name at the top.
+          shown.add(r);
+        } else {
+          final bool hasDescription = description != null && description.trim().isNotEmpty;
+          if (hasDescription) {
+            if (label == 'Description') continue;
+            if (label == 'Amount') {
+              shown.add({
+                ...r,
+                'label': 'Amount',
+                'value': amount ?? '${r['value']}',
+              });
+              continue;
+            }
+          } else {
+            if (label == 'Amount') continue;
+          }
+          shown.add(r);
+        }
       }
     }
 
