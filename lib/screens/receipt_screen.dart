@@ -19,19 +19,27 @@ Color statusColor(String status) {
     case 'failed':
     case 'rejected':
       return Colors.red;
-    default: return Colors.orange;
+    default:
+      return Colors.orange;
   }
 }
 
 String statusLabel(String status) {
   switch (status) {
-    case 'successful': return 'Successful';
-    case 'failed': return 'Failed';
-    case 'refunded': return 'Refunded';
-    case 'processing': return 'Processing';
-    case 'approved': return 'Approved';
-    case 'rejected': return 'Rejected';
-    default: return 'Pending';
+    case 'successful':
+      return 'Successful';
+    case 'failed':
+      return 'Failed';
+    case 'refunded':
+      return 'Refunded';
+    case 'processing':
+      return 'Processing';
+    case 'approved':
+      return 'Approved';
+    case 'rejected':
+      return 'Rejected';
+    default:
+      return 'Pending';
   }
 }
 
@@ -59,10 +67,16 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     super.initState();
     _api.receipt(widget.reference).then((res) {
       if (!mounted) return;
-      setState(() { _data = res; _loading = false; });
+      setState(() {
+        _data = res;
+        _loading = false;
+      });
     }).catchError((_) {
       if (!mounted) return;
-      setState(() { _data = {'success': false, 'message': 'Could not load the receipt.'}; _loading = false; });
+      setState(() {
+        _data = {'success': false, 'message': 'Could not load the receipt.'};
+        _loading = false;
+      });
     });
   }
 
@@ -120,7 +134,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       final file = File('${Directory.systemTemp.path}/katsinasub-receipt-$_safeRef.png');
       await file.writeAsBytes(bytes, flush: true);
       await Gal.putImage(file.path, album: 'KATSINASUB');
-      try { await file.delete(); } catch (_) {}
+      try {
+        await file.delete();
+      } catch (_) {}
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Receipt saved to your gallery.')));
     } catch (e) {
@@ -203,17 +219,42 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final rows = (_data!['rows'] as List<dynamic>);
     final cs = Theme.of(context).colorScheme;
     final bg = Theme.of(context).scaffoldBackgroundColor;
+
     final amount = _rowValue(rows, 'Amount');
+    final description = _rowValue(rows, 'Description');
+    final bool hasDescription = description != null && description.trim().isNotEmpty;
+
+    final String? topHighlight = hasDescription ? description : amount;
+
     final Color sc = status == 'refunded' ? const Color(0xFF2F6FED) : statusColor(status);
     final IconData sIcon = status == 'successful' || status == 'approved'
         ? Icons.check_circle
         : (status == 'failed' || status == 'rejected' ? Icons.cancel : (status == 'refunded' ? Icons.undo_rounded : Icons.hourglass_top_rounded));
     final title = '${_data!['title']}';
-    // The type is already the title and the amount is already big, so they are not repeated in the list.
-    final shown = rows.where((r) =>
-        r is Map &&
-        !['Amount', 'Balance Before', 'Balance After'].contains(r['label']) &&
-        !(r['label'] == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase())).toList();
+
+    final List<dynamic> shown = [];
+    for (final r in rows) {
+      if (r is! Map) continue;
+      final label = '${r['label']}';
+      if (['Balance Before', 'Balance After'].contains(label)) continue;
+      if (label == 'Transaction Type' && '${r['value']}'.toLowerCase() == title.toLowerCase()) continue;
+
+      if (hasDescription) {
+        if (label == 'Description') continue;
+        if (label == 'Amount') {
+          shown.add({
+            ...r,
+            'label': 'Amount',
+            'value': amount ?? '${r['value']}',
+          });
+          continue;
+        }
+      } else {
+        if (label == 'Amount') continue;
+      }
+
+      shown.add(r);
+    }
 
     // EVERY receipt has this same shape and size, whatever was bought (the same proportions as a bank receipt).
     // If a receipt has a lot of lines, the lines are shrunk a little to fit; the receipt itself never grows.
@@ -224,96 +265,100 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 330),
-            child: RepaintBoundary(
-              key: _captureKey,
-              child: Container(
-                // A plain, solid background is required for the capture.
-                color: bg,
-                padding: const EdgeInsets.all(4),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: AspectRatio(
-                    aspectRatio: receiptRatio,
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 330),
+                  child: RepaintBoundary(
+                    key: _captureKey,
                     child: Container(
-                      color: cs.surface,
-                      child: Column(
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A1B36), Color(0xFF0B7D55), Color(0xFF12A06B)])),
-                            child: Row(
+                      // A plain, solid background is required for the capture.
+                      color: bg,
+                      padding: const EdgeInsets.all(4),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: AspectRatio(
+                          aspectRatio: receiptRatio,
+                          child: Container(
+                            color: cs.surface,
+                            child: Column(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                                  child: Image.asset('assets/logo.png', width: 26, height: 26, fit: BoxFit.contain),
-                                ),
-                                const SizedBox(width: 8),
-                                const Text('KATSINASUB', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white, letterSpacing: 0.8)),
-                                const Spacer(),
-                                const Text('Transaction Receipt', style: TextStyle(fontSize: 11, color: Colors.white70)),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                            child: Column(
-                              children: [
-                                Text(title.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
-                                if (amount != null) ...[
-                                  const SizedBox(height: 2),
-                                  Text(amount, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-                                ],
-                                const SizedBox(height: 2),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(sIcon, size: 16, color: sc),
-                                    const SizedBox(width: 4),
-                                    Text(statusLabel(status), style: TextStyle(color: sc, fontWeight: FontWeight.w800, fontSize: 12.5)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          _dashedDivider(bg),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                              child: LayoutBuilder(
-                                builder: (context, c) => FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.topCenter,
-                                  child: SizedBox(
-                                    width: c.maxWidth,
-                                    child: Column(children: [for (final r in shown) _row(r)]),
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                                  decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0A1B36), Color(0xFF0B7D55), Color(0xFF12A06B)])),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                                        child: Image.asset('assets/logo.png', width: 26, height: 26, fit: BoxFit.contain),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Text('KATSINASUB', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white, letterSpacing: 0.8)),
+                                      const Spacer(),
+                                      const Text('Transaction Receipt', style: TextStyle(fontSize: 11, color: Colors.white70)),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ),
-                          ),
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(0, 4, 0, 10),
-                            child: Column(
-                              children: [
-                                Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
-                                Text('katsinasub.com', style: TextStyle(fontSize: 9.5, color: Colors.black45)),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                                  child: Column(
+                                    children: [
+                                      Text(title.toUpperCase(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
+                                      if (topHighlight != null) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          topHighlight,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(sIcon, size: 16, color: sc),
+                                          const SizedBox(width: 4),
+                                          Text(statusLabel(status), style: TextStyle(color: sc, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _dashedDivider(bg),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                                    child: LayoutBuilder(
+                                      builder: (context, c) => FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.topCenter,
+                                        child: SizedBox(
+                                          width: c.maxWidth,
+                                          child: Column(children: [for (final r in shown) _row(r)]),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(0, 4, 0, 10),
+                                  child: Column(
+                                    children: [
+                                      Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+                                      Text('katsinasub.com', style: TextStyle(fontSize: 9.5, color: Colors.black45)),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
             ],
           ),
         ),
@@ -325,33 +370,33 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: (_sharing || _downloading) ? null : _shareReceipt,
-                                icon: _sharing ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share),
-                                label: const Text('Share'),
-                                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: (_sharing || _downloading) ? null : _downloadReceipt,
-                                icon: _downloading ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download),
-                                label: Text(_downloading ? 'Saving...' : 'Download'),
-                                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: () => showSupportMenu(context),
-                          icon: const Icon(Icons.support_agent),
-                          label: const Text('Need help with this transaction?'),
-                        ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: (_sharing || _downloading) ? null : _shareReceipt,
+                        icon: _sharing ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.share),
+                        label: const Text('Share'),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: (_sharing || _downloading) ? null : _downloadReceipt,
+                        icon: _downloading ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.download),
+                        label: Text(_downloading ? 'Saving...' : 'Download'),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => showSupportMenu(context),
+                  icon: const Icon(Icons.support_agent),
+                  label: const Text('Need help with this transaction?'),
+                ),
               ],
             ),
           ),
