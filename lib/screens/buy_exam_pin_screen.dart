@@ -5,7 +5,6 @@ import '../widgets/pin_field.dart';
 import '../widgets/service_picker.dart';
 import '../purchase_result.dart';
 import '../services/api_service.dart';
-import '../widgets/phone_field.dart';
 
 class BuyExamPinScreen extends StatefulWidget {
   const BuyExamPinScreen({super.key});
@@ -15,7 +14,6 @@ class BuyExamPinScreen extends StatefulWidget {
 
 class _BuyExamPinScreenState extends State<BuyExamPinScreen> {
   final _api = ApiService();
-  final _phoneCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
   final _qtyCtrl = TextEditingController(text: '1');
 
@@ -47,10 +45,22 @@ class _BuyExamPinScreenState extends State<BuyExamPinScreen> {
 
   Future<void> _submit() async {
     setState(() => _busy = true);
+    // No phone field on this screen: the order uses the phone number of the customer's own account.
+    String phone = '';
+    try {
+      final me = await _api.me();
+      phone = '${(me['user'] is Map ? me['user']['phone'] : null) ?? ''}'.trim();
+    } catch (_) {}
+    if (phone.isEmpty) {
+      setState(() => _busy = false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not read your account phone number. Please try again.'))));
+      return;
+    }
     final res = await _api.buyExamPin(
       exam: _selectedExam!,
       quantity: int.tryParse(_qtyCtrl.text) ?? 1,
-      phone: _phoneCtrl.text.trim(),
+      phone: phone,
       transactionPin: _pinCtrl.text,
     );
     setState(() => _busy = false);
@@ -88,8 +98,6 @@ class _BuyExamPinScreenState extends State<BuyExamPinScreen> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(labelText: tr('Quantity'), border: OutlineInputBorder()),
           ),
-          const SizedBox(height: 12),
-          PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number (PIN sent via SMS)'), hintText: tr('08012345678')),
           const SizedBox(height: 12),
           PinField(controller: _pinCtrl),
           const SizedBox(height: 16),
