@@ -166,6 +166,17 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return null;
   }
 
+  /// The small line under a row's value (bank name, or "KATSINASUB"), when the server sent one.
+  String? _rowSubtitle(List<dynamic> rows, String label) {
+    for (final r in rows) {
+      if (r is Map && r['label'] == label && r['subtitle'] != null) {
+        final v = '${r['subtitle']}'.trim();
+        if (v.isNotEmpty) return v;
+      }
+    }
+    return null;
+  }
+
   String? _rowValueByLabels(List<dynamic> rows, List<String> labels) {
     for (final label in labels) {
       final val = _rowValue(rows, label);
@@ -207,7 +218,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   String? _extractFullAirtimeAmount(String? responseText, String? fallbackAmount) {
     if (responseText != null && responseText.trim().isNotEmpty) {
       // Matches currency amounts like ₦500.00, ₦500, NGN 500.00, or 500.00 inside Response text
-      final match = RegExp(r'(?:₦|NGN\s*)?\d[\d,]*(?:\.\d+)?', caseSensitive: false).firstMatch(responseText);
+      final match = RegExp(r'(?:₦|NGN\s*)\d[\d,]*(?:\.\d+)?', caseSensitive: false).firstMatch(responseText);
       if (match != null) {
         final raw = match.group(0)!.trim();
         if (raw.startsWith('₦') || raw.toUpperCase().startsWith('NGN')) {
@@ -337,7 +348,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final description = _rowValue(rows, 'Description');
     final response = _rowValue(rows, 'Response');
 
-    final String fullAirtimeAmount = _extractFullAirtimeAmount(response, amount) ?? (amount ?? '');
+    // Airtime: the big number is the EXACT airtime that was sent (the server sends it as airtime_amount).
+    // The "Amount" line below keeps showing what was taken from the wallet.
+    final String serverAirtime = '${_data!['airtime_amount'] ?? ''}'.trim();
+    final String fullAirtimeAmount = serverAirtime.isNotEmpty
+        ? serverAirtime
+        : (_extractFullAirtimeAmount(response, amount) ?? (amount ?? ''));
     final String? examName = isExam ? _extractExamName(rows, description, response) : null;
 
     final String? topHighlight = isTransferOrWithdraw
@@ -442,6 +458,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         }
       }
 
+      // Admin credit: the customer is the Recipient and KATSINASUB is the Sender.
+      // Admin debit: the customer is the Sender and KATSINASUB is the Recipient.
+
       String? recipientSub;
       if (recipientBank != null && recipientAcct != null) {
         recipientSub = '$recipientBank | $recipientAcct';
@@ -459,6 +478,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       } else if (senderAcct != null) {
         senderSub = senderAcct;
       }
+
+      // The line under each name, like the bank line on a bank receipt: the bank for a withdrawal,
+      // nothing for money that stays inside the platform: KATSINASUB is never shown as a party.
+      recipientSub ??= _rowSubtitle(rows, 'Recipient');
+      senderSub ??= _rowSubtitle(rows, 'Sender');
 
       if (recipientName != null && recipientName.isNotEmpty) {
         shown.add({
@@ -543,13 +567,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         shown.add(r);
       }
 
-      // Reference & Time at the bottom
+      // Reference at the bottom (the time is shown under the status at the top, like a bank receipt)
       for (final r in rows) {
         if (r is! Map) continue;
-        final label = '${r['label']}';
-        if (label == 'Reference' || label == 'Time') {
-          shown.add(r);
-        }
+        if ('${r['label']}' == 'Reference') shown.add(r);
       }
     } else {
       for (final r in rows) {
@@ -563,6 +584,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           shown.add(r);
         } else if (isExam) {
           // Keep Description, Amount, PIN, etc. visible in the list while showing Exam Name at the top.
+          // An exam PIN receipt never shows a phone number.
+          if (label == 'Phone Number' || label == 'Phone') continue;
           shown.add(r);
         } else {
           final bool hasDescription = description != null && description.trim().isNotEmpty;
@@ -650,6 +673,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                           Text(statusLabel(status), style: TextStyle(color: sc, fontWeight: FontWeight.w800, fontSize: 12.5)),
                                         ],
                                       ),
+                                      if (isTransferOrWithdraw && _rowValue(rows, 'Time') != null) ...[
+                                        const SizedBox(height: 2),
+                                        Text('${_rowValue(rows, 'Time')}', style: const TextStyle(fontSize: 10.5, color: Colors.black45)),
+                                      ],
                                     ],
                                   ),
                                 ),
