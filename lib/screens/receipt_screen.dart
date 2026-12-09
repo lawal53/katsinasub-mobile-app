@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -350,6 +351,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
 
     // Airtime: the big number is the EXACT airtime that was sent (the server sends it as airtime_amount).
     // The "Amount" line below keeps showing what was taken from the wallet.
+    // Signed link behind the QR code (a public page that confirms the receipt is genuine).
+    final String verifyUrl = '${_data!['verify_url'] ?? ''}'.trim();
     final String serverAirtime = '${_data!['airtime_amount'] ?? ''}'.trim();
     final String fullAirtimeAmount = serverAirtime.isNotEmpty
         ? serverAirtime
@@ -696,11 +699,32 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                     ),
                                   ),
                                 ),
-                                const Padding(
-                                  padding: EdgeInsets.fromLTRB(0, 4, 0, 10),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
                                   child: Column(
                                     children: [
-                                      Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+                                      if (verifyUrl.isNotEmpty) ...[
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(8)),
+                                              child: QrImageView(data: verifyUrl, version: QrVersions.auto, size: 70, padding: EdgeInsets.zero, backgroundColor: Colors.white),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            const Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text('Verify this receipt', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                                                Text('Scan the code to confirm\nit is genuine.', style: TextStyle(fontSize: 9.5, color: Colors.black54)),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                      ],
+                                      const Text('Thank you for using KATSINASUB', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
                                       Text('katsinasub.com', style: TextStyle(fontSize: 9.5, color: Colors.black45)),
                                     ],
                                   ),
