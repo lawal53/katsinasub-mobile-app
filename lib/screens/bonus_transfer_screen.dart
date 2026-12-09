@@ -45,7 +45,7 @@ class _BonusTransferScreenState extends State<BonusTransferScreen> {
 
   Future<void> _submit() async {
     setState(() => _busy = true);
-    final res = await _api.bonusTransfer(amount: double.tryParse(_amountCtrl.text) ?? 0);
+    final res = await _api.bonusTransfer(amount: parseAmount(_amountCtrl.text));
     setState(() => _busy = false);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['message'] ?? 'Done')));
@@ -81,6 +81,7 @@ class _BonusTransferScreenState extends State<BonusTransferScreen> {
             const SizedBox(height: 6),
             TextField(
               controller: _amountCtrl,
+            inputFormatters: [ThousandsInputFormatter()],
               keyboardType: TextInputType.number,
               decoration: InputDecoration(labelText: tr('Amount'), border: OutlineInputBorder()),
             ),

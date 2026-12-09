@@ -8,6 +8,7 @@ import '../purchase_result.dart';
 import '../services/api_service.dart';
 import 'verify_contact_screen.dart';
 import 'transfer_limit_request_screen.dart';
+import 'receipt_screen.dart';
 
 /// "Transfer" — send wallet money to another customer by their email, phone number, or username.
 /// Same rules as the website: the sender must have a verified email, and is capped at their own transfer limit.
@@ -142,7 +143,7 @@ class _TransferScreenState extends State<TransferScreen> {
   }
 
   Future<void> _submit() async {
-    final amount = double.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0;
+    final amount = parseAmount(_amountCtrl.text);
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the amount to send.')));
       return;
@@ -248,7 +249,7 @@ class _TransferScreenState extends State<TransferScreen> {
         title: const Text('Transfer'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TransferHistoryPage(history: _history, onPick: (id) { Navigator.of(context).pop(); _pick(id); }))),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TransferHistoryPage(history: _history))),
             child: Text('History', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16)),
           ),
         ],
@@ -437,13 +438,18 @@ class _TransferScreenState extends State<TransferScreen> {
         TextField(
           controller: _amountCtrl,
           keyboardType: TextInputType.number,
+          inputFormatters: [ThousandsInputFormatter()],
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
           decoration: InputDecoration(labelText: tr('Amount (₦)'), prefixText: '₦ ', border: const OutlineInputBorder()),
         ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
-          children: [for (final a in [500, 1000, 2000, 5000]) ActionChip(label: Text('₦$a'), onPressed: () => setState(() => _amountCtrl.text = '$a'))],
+          runSpacing: 4,
+          children: [
+            for (final a in [500, 1000, 2000, 5000, 10000, 20000])
+              ActionChip(label: Text('₦${nairaAmount(a).replaceAll('.00', '')}'), onPressed: () => setState(() => _amountCtrl.text = nairaAmount(a).replaceAll('.00', ''))),
+          ],
         ),
         PinField(controller: _pinCtrl),
         Row(
@@ -514,8 +520,7 @@ class _TransferScreenState extends State<TransferScreen> {
 /// Full list of past transfers. Tapping a payment you sent offers to send to that person again.
 class _TransferHistoryPage extends StatelessWidget {
   final List<dynamic> history;
-  final void Function(String identifier) onPick;
-  const _TransferHistoryPage({required this.history, required this.onPick});
+  const _TransferHistoryPage({required this.history});
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +537,8 @@ class _TransferHistoryPage extends StatelessWidget {
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     child: ListTile(
-                      onTap: ('${t['other_username'] ?? ''}'.isEmpty) ? null : () => onPick('${t['other_username']}'),
+                      // Tapping a transfer opens its receipt.
+                      onTap: ('${t['reference'] ?? ''}'.isEmpty) ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(reference: '${t['reference']}'))),
                       title: Text(t['direction'] == 'out' ? 'To ${t['other_party']}' : 'From ${t['other_party']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text('${t['created_at']}', style: const TextStyle(fontSize: 12)),
                       trailing: Text(

@@ -9,7 +9,9 @@ import '../widgets/phone_field.dart';
 import '../widgets/beneficiary_picker.dart';
 
 class BuyAirtimeScreen extends StatefulWidget {
-  const BuyAirtimeScreen({super.key});
+  /// Set by "Buy again" on a receipt: the phone number to fill in.
+  final String? initialPhone;
+  const BuyAirtimeScreen({super.key, this.initialPhone});
   @override
   State<BuyAirtimeScreen> createState() => _BuyAirtimeScreenState();
 }
@@ -32,6 +34,7 @@ class _BuyAirtimeScreenState extends State<BuyAirtimeScreen> {
   @override
   void initState() {
     super.initState();
+    if ((widget.initialPhone ?? '').isNotEmpty) _phoneCtrl.text = widget.initialPhone!;
     _load();
     _amountCtrl.addListener(() => setState(() {}));
   }
@@ -54,14 +57,14 @@ class _BuyAirtimeScreenState extends State<BuyAirtimeScreen> {
   }
 
   bool get _amountInRange {
-    final face = double.tryParse(_amountCtrl.text) ?? 0;
+    final face = parseAmount(_amountCtrl.text);
     if (face < _minAmount) return false;
     if (_maxAmount > 0 && face > _maxAmount) return false;
     return true;
   }
 
   double get _charge {
-    final face = double.tryParse(_amountCtrl.text) ?? 0;
+    final face = parseAmount(_amountCtrl.text);
     return (face * _ratePer100 / 100);
   }
 
@@ -70,7 +73,7 @@ class _BuyAirtimeScreenState extends State<BuyAirtimeScreen> {
     final res = await _api.buyAirtime(
       network: _selectedNetwork!,
       phone: _phoneCtrl.text.trim(),
-      amount: double.tryParse(_amountCtrl.text) ?? 0,
+      amount: parseAmount(_amountCtrl.text),
       transactionPin: _pinCtrl.text,
       confirmedMismatch: confirmedMismatch,
     );
@@ -125,6 +128,7 @@ class _BuyAirtimeScreenState extends State<BuyAirtimeScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _amountCtrl,
+            inputFormatters: [ThousandsInputFormatter()],
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
               labelText: tr('Airtime Amount (₦)'),

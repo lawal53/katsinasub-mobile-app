@@ -82,7 +82,7 @@ class _BuyElectricityScreenState extends State<BuyElectricityScreen> {
   }
 
   Future<void> _pay() async {
-    final amount = double.tryParse(_amountCtrl.text) ?? 0;
+    final amount = parseAmount(_amountCtrl.text);
     if (amount < 500) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Minimum electricity payment is ₦500.')));
       return;
@@ -169,11 +169,12 @@ class _BuyElectricityScreenState extends State<BuyElectricityScreen> {
             const SizedBox(height: 16),
             TextField(
               controller: _amountCtrl,
+            inputFormatters: [ThousandsInputFormatter()],
               keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: tr('Amount (₦, min 500)'),
-                helperText: _chargeNote(double.tryParse(_amountCtrl.text) ?? 0),
+                helperText: _chargeNote(parseAmount(_amountCtrl.text)),
                 border: const OutlineInputBorder(),
               ),
             ),

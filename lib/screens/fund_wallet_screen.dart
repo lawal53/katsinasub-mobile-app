@@ -42,7 +42,7 @@ class _FundWalletScreenState extends State<FundWalletScreen> {
   }
 
   Future<void> _pay(String method) async {
-    final amount = double.tryParse(_amountCtrl.text) ?? 0;
+    final amount = parseAmount(_amountCtrl.text);
     if (amount < 100) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Minimum amount is ₦100.')));
       return;
@@ -222,6 +222,7 @@ class _FundWalletScreenState extends State<FundWalletScreen> {
                   ],
                   TextField(
                     controller: _amountCtrl,
+            inputFormatters: [ThousandsInputFormatter()],
                     keyboardType: TextInputType.number,
                     style: const TextStyle(color: Colors.black87),
                     decoration: InputDecoration(

@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 import '../l10n.dart';
+import 'buy_airtime_screen.dart';
+import 'buy_data_screen.dart';
 import '../services/api_service.dart';
 import 'support_menu.dart';
 
@@ -338,6 +340,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final title = '${_data!['title']}';
     final upperTitle = title.trim().toUpperCase();
     final bool isAirtime = upperTitle == 'AIRTIME';
+    // "Buy again" (data and airtime): opens the buy page with the same phone number filled in.
+    final String buyAgainPhone = (_rowValue(rows, 'Phone Number') ?? '').trim();
+    final bool canBuyAgain = (upperTitle == 'DATA' || isAirtime) && RegExp(r'^[0-9+]{7,15}$').hasMatch(buyAgainPhone);
     final bool isExam = upperTitle.contains('EXAM');
     final bool isWithdraw = upperTitle.contains('WITHDRAW');
     final bool isAdminCredit = upperTitle.contains('ADMIN') && upperTitle.contains('CREDIT');
@@ -770,6 +775,17 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     ),
                   ],
                 ),
+                if (canBuyAgain) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => isAirtime ? BuyAirtimeScreen(initialPhone: buyAgainPhone) : BuyDataScreen(initialPhone: buyAgainPhone),
+                    )),
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Buy again'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: () => showSupportMenu(context),

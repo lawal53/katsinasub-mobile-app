@@ -12,7 +12,9 @@ import '../widgets/beneficiary_picker.dart';
 /// plan type (SME, Gifting, ...), then a plan, and only then the phone
 /// number, PIN and Buy button appear.
 class BuyDataScreen extends StatefulWidget {
-  const BuyDataScreen({super.key});
+  /// Set by "Buy again" on a receipt: the phone number to fill in.
+  final String? initialPhone;
+  const BuyDataScreen({super.key, this.initialPhone});
   @override
   State<BuyDataScreen> createState() => _BuyDataScreenState();
 }
@@ -33,6 +35,7 @@ class _BuyDataScreenState extends State<BuyDataScreen> {
   @override
   void initState() {
     super.initState();
+    if ((widget.initialPhone ?? '').isNotEmpty) _phoneCtrl.text = widget.initialPhone!;
     _load();
   }
 

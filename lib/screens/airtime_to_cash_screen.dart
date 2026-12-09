@@ -53,7 +53,7 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
   String get _destination => '${_networkCfg?['destination_number'] ?? '-'}';
 
   double get _payout {
-    final amt = double.tryParse(_amountCtrl.text) ?? 0;
+    final amt = parseAmount(_amountCtrl.text);
     return amt > 0 ? amt * (1 - _discountPercent / 100) : 0;
   }
 
@@ -63,7 +63,7 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
     try {
       res = await _api.submitAirtimeToCash(
         network: _network!,
-        amountSent: double.tryParse(_amountCtrl.text) ?? 0,
+        amountSent: parseAmount(_amountCtrl.text),
         senderPhone: _senderPhoneCtrl.text.trim(),
       );
     } catch (e) {
@@ -148,6 +148,7 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _amountCtrl,
+            inputFormatters: [ThousandsInputFormatter()],
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: tr("Amount You'll Send (₦)"), border: const OutlineInputBorder()),
           ),
