@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:share_plus/share_plus.dart';
 import '../l10n.dart';
@@ -6,6 +9,7 @@ import '../currency.dart';
 import '../services/api_service.dart';
 import 'receipt_screen.dart' show ReceiptScreen, statusColor, statusLabel;
 import '../services/live_refresh.dart';
+import '../services/statement_pdf.dart';
 
 /// Transaction History: find any transaction quickly — by type, status, money in / out,
 /// time frame or a search — see totals for what you found, and download a statement.
@@ -320,15 +324,90 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen>  with LiveRef
     );
   }
 
+  /// Asks which format (PDF or Excel/CSV) and what to do with it (download to the phone, or share), then does it.
   Future<void> _download() async {
     if (_downloading) return;
+    String format = 'pdf';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Download statement', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                const Text('It uses the same filters and dates as the list you are looking at now.', style: TextStyle(color: Colors.black54)),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'pdf', icon: Icon(Icons.picture_as_pdf_outlined), label: Text('PDF')),
+                      ButtonSegment(value: 'csv', icon: Icon(Icons.table_chart_outlined), label: Text('Excel (CSV)')),
+                    ],
+                    selected: {format},
+                    onSelectionChanged: (v) => setSheet(() => format = v.first),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => Navigator.pop(ctx, 'save:$format'),
+                  icon: const Icon(Icons.download),
+                  label: const Text('Download to phone'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => Navigator.pop(ctx, 'share:$format'),
+                  icon: const Icon(Icons.share),
+                  label: const Text('Share'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (choice == null) return;
+    final mode = choice.split(':')[0];
+    final fmt = choice.split(':')[1];
+
     setState(() => _downloading = true);
     try {
-      final body = await _api.walletStatementCsv(category: _catArg, q: _query, status: _status, direction: _dirArg, from: _fromArg, to: _toArg);
-      if (body == null) throw Exception('failed');
-      final f = File('${Directory.systemTemp.path}/katsinasub-statement-${_ymd(DateTime.now())}.csv');
-      await f.writeAsString(body);
-      await Share.shareXFiles([XFile(f.path)], text: 'KATSINASUB transaction statement');
+      final name = 'katsinasub-statement-${_ymd(DateTime.now())}';
+      Uint8List bytes;
+      String ext;
+      MimeType mime;
+      if (fmt == 'pdf') {
+        final data = await _api.walletStatementData(category: _catArg, q: _query, status: _status, direction: _dirArg, from: _fromArg, to: _toArg);
+        if (data == null) throw Exception('failed');
+        bytes = await StatementPdf.build(data);
+        ext = 'pdf';
+        mime = MimeType.pdf;
+      } else {
+        final body = await _api.walletStatementCsv(category: _catArg, q: _query, status: _status, direction: _dirArg, from: _fromArg, to: _toArg);
+        if (body == null) throw Exception('failed');
+        bytes = Uint8List.fromList(utf8.encode(body));
+        ext = 'csv';
+        mime = MimeType.csv;
+      }
+      if (mode == 'share') {
+        final f = File('${Directory.systemTemp.path}/$name.$ext');
+        await f.writeAsBytes(bytes);
+        await Share.shareXFiles([XFile(f.path)], text: 'KATSINASUB transaction statement');
+      } else {
+        // Opens the phone's "Save to" screen so the customer chooses where it goes (Downloads, Documents, ...).
+        final path = await FileSaver.instance.saveAs(name: name, bytes: bytes, ext: ext, mimeType: mime);
+        if (mounted && path != null) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Statement saved to your phone.')));
+        }
+      }
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not prepare the statement. Please try again.')));
     }

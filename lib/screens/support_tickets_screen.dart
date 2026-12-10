@@ -1,0 +1,480 @@
+import 'package:flutter/material.dart' hide Text;
+import 'package:url_launcher/url_launcher.dart';
+import '../l10n.dart';
+import '../services/api_service.dart';
+
+Color _statusColor(String s) {
+  switch (s) {
+    case 'open': return const Color(0xFFB45309);
+    case 'in_progress': return const Color(0xFF2F6FED);
+    case 'answered': return const Color(0xFF0B7D55);
+    default: return const Color(0xFF6B7C74);
+  }
+}
+
+Widget _pill(String label, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: c.withOpacity(0.12), borderRadius: BorderRadius.circular(99)),
+      child: Text(label, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w800)),
+    );
+
+const _faq = [
+  ['My data or airtime was not delivered. What should I do?', 'Open the transaction in History and read the Response line on its receipt. If the order failed, your wallet is refunded automatically. If it is still processing after 15 minutes, open a ticket and include the reference number.'],
+  ['I funded my wallet but my balance did not change.', 'Automatic funding usually shows within a minute. If it does not, wait 10 minutes, then open a ticket with the amount, the time, and a screenshot of your payment receipt.'],
+  ['Did my transfer reach the right person?', 'Transfers between KATSINASUB users are instant. Open the transfer in History to see the receipt with the recipient name.'],
+  ['I forgot my transaction PIN or password.', 'Use "Forgot password" on the login page for your password. For your transaction PIN, open Security PIN in your account and reset it.'],
+  ['How long does a refund take?', 'A failed order is refunded to your wallet automatically. Refund requests we review by hand are answered within 24 hours.'],
+];
+
+/// "Contact & Support": ways to reach us, the customer's tickets, and quick answers.
+class SupportTicketsScreen extends StatefulWidget {
+  const SupportTicketsScreen({super.key});
+  @override
+  State<SupportTicketsScreen> createState() => _SupportTicketsScreenState();
+}
+
+class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
+  final _api = ApiService();
+  bool _loading = true;
+  bool _failed = false;
+  List<dynamic> _tickets = [];
+  List<dynamic> _categories = [];
+  Map<String, dynamic> _contact = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await _api.supportTickets();
+      if (!mounted) return;
+      setState(() {
+        if (r['success'] == true) {
+          _tickets = (r['tickets'] as List?) ?? [];
+          _categories = (r['categories'] as List?) ?? [];
+          _contact = Map<String, dynamic>.from((r['contact'] as Map?) ?? {});
+          _failed = false;
+        } else {
+          _failed = true;
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() { _failed = true; _loading = false; });
+    }
+  }
+
+  String _c(String k) => ('${_contact[k] ?? ''}').trim();
+
+  Future<void> _open(String url) async {
+    try { await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication); } catch (_) {}
+  }
+
+  Widget _channel(IconData icon, Color color, String title, String sub, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE3EBE6))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color, size: 22)),
+            const SizedBox(height: 10),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+            const SizedBox(height: 2),
+            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _newTicket() async {
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NewTicketScreen(categories: _categories)));
+    if (sent == true) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    final wa = _c('whatsapp').replaceAll(RegExp(r'[^0-9]'), '');
+    final phone = _c('phone');
+    final email = _c('email');
+    final channels = <Widget>[
+      if (wa.isNotEmpty) _channel(Icons.chat_rounded, const Color(0xFF25D366), 'WhatsApp', 'Chat with us now', () => _open('https://wa.me/$wa')),
+      if (phone.isNotEmpty) _channel(Icons.call_rounded, const Color(0xFF2F6FED), 'Call us', phone, () => _open('tel:$phone')),
+      if (email.isNotEmpty) _channel(Icons.mail_rounded, const Color(0xFFE67E22), 'Email', email, () => _open('mailto:$email')),
+      if (_c('address').isNotEmpty) _channel(Icons.place_rounded, const Color(0xFF8E5BD0), 'Visit us', _c('address'), () => _open('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(_c('address'))}')),
+    ];
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F6F4),
+      appBar: AppBar(title: const Text('Contact & Support'), backgroundColor: Colors.white, surfaceTintColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: const LinearGradient(colors: [Color(0xFF0A1B36), Color(0xFF0B7D55)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('How can we help you today?', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 6),
+                        const Text('Reach us the way that suits you, or send a support ticket and we will follow it up until it is solved.', style: TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.45)),
+                        if (_c('hours').isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Row(children: [const Icon(Icons.schedule, size: 16, color: Colors.white70), const SizedBox(width: 6), Text(_c('hours'), style: const TextStyle(color: Colors.white70, fontSize: 12.5))]),
+                        ],
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0A1B36), minimumSize: const Size.fromHeight(48)),
+                            onPressed: _newTicket,
+                            icon: const Icon(Icons.confirmation_number_outlined),
+                            label: const Text('Open a support ticket', style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_failed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text('Could not load everything. Pull down to try again.', style: TextStyle(color: Colors.red.shade700)),
+                    ),
+                  if (channels.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Text('Reach us', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    GridView.count(
+                      crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.45,
+                      children: channels,
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('My tickets', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      TextButton.icon(onPressed: _newTicket, icon: const Icon(Icons.add, size: 18), label: const Text('New')),
+                    ],
+                  ),
+                  if (_tickets.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                      child: const Center(child: Text('You have not opened a ticket yet.', style: TextStyle(color: Colors.black54))),
+                    )
+                  else
+                    for (final t in _tickets)
+                      Card(
+                        elevation: 0, margin: const EdgeInsets.only(bottom: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        child: ListTile(
+                          onTap: () async {
+                            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TicketDetailScreen(ticketId: int.parse('${t['id']}'))));
+                            _load();
+                          },
+                          title: Row(children: [
+                            Expanded(child: Text('${t['subject']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+                            if (t['unread'] == true) Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFE5484D), shape: BoxShape.circle)),
+                          ]),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(children: [
+                              Text('${t['ticket_no']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                              const SizedBox(width: 8),
+                              _pill('${t['status_label']}', _statusColor('${t['status']}')),
+                            ]),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                        ),
+                      ),
+                  const SizedBox(height: 18),
+                  const Text('Quick answers', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                    child: Column(
+                      children: [
+                        for (final q in _faq)
+                          Theme(
+                            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                            child: ExpansionTile(
+                              tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                              iconColor: color,
+                              title: Text(q[0], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                              children: [Align(alignment: Alignment.centerLeft, child: Text(q[1], style: const TextStyle(color: Colors.black54, height: 1.5, fontSize: 13.5)))],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+/// The form for a new ticket.
+class NewTicketScreen extends StatefulWidget {
+  final List<dynamic> categories;
+  final String initialReference;
+  const NewTicketScreen({super.key, required this.categories, this.initialReference = ''});
+  @override
+  State<NewTicketScreen> createState() => _NewTicketScreenState();
+}
+
+class _NewTicketScreenState extends State<NewTicketScreen> {
+  final _api = ApiService();
+  final _subject = TextEditingController();
+  final _message = TextEditingController();
+  late final TextEditingController _reference = TextEditingController(text: widget.initialReference);
+  String? _category;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _subject.dispose();
+    _message.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_category == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please choose what your ticket is about.')));
+      return;
+    }
+    setState(() => _busy = true);
+    final r = await _api.createSupportTicket(category: _category!, subject: _subject.text.trim(), message: _message.text.trim(), reference: _reference.text.trim());
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? ''}')));
+    if (r['success'] == true) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('New support ticket')),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text('Tell us what happened. Every ticket gets a number so you can follow the answer here.', style: TextStyle(color: Colors.black54, height: 1.45)),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: _category,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'What is it about?', border: OutlineInputBorder()),
+            items: [for (final c in widget.categories) DropdownMenuItem(value: '${c['key']}', child: Text('${c['label']}', overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => setState(() => _category = v),
+          ),
+          const SizedBox(height: 14),
+          TextField(controller: _subject, maxLength: 120, decoration: const InputDecoration(labelText: 'Subject', hintText: 'e.g. MTN 1GB not received', border: OutlineInputBorder())),
+          const SizedBox(height: 6),
+          TextField(controller: _reference, decoration: const InputDecoration(labelText: 'Transaction reference (optional)', border: OutlineInputBorder())),
+          const SizedBox(height: 14),
+          TextField(controller: _message, maxLength: 4000, minLines: 6, maxLines: 10, decoration: const InputDecoration(labelText: 'Describe the problem', alignLabelWithHint: true, border: OutlineInputBorder())),
+          const SizedBox(height: 6),
+          const Text('Never send your password or transaction PIN. We will never ask for them.', style: TextStyle(fontSize: 12, color: Colors.black45)),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 54,
+            child: FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Text('Submit ticket', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One ticket: the conversation, a reply box, and "problem solved".
+class TicketDetailScreen extends StatefulWidget {
+  final int ticketId;
+  const TicketDetailScreen({super.key, required this.ticketId});
+  @override
+  State<TicketDetailScreen> createState() => _TicketDetailScreenState();
+}
+
+class _TicketDetailScreenState extends State<TicketDetailScreen> {
+  final _api = ApiService();
+  final _reply = TextEditingController();
+  final _scroll = ScrollController();
+  Map<String, dynamic>? _ticket;
+  List<dynamic> _replies = [];
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _reply.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await _api.supportTicket(widget.ticketId);
+      if (!mounted) return;
+      setState(() {
+        if (r['success'] == true) {
+          _ticket = Map<String, dynamic>.from(r['ticket']);
+          _replies = (r['replies'] as List?) ?? [];
+        }
+        _loading = false;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _reply.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _busy = true);
+    final r = await _api.replySupportTicket(widget.ticketId, text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r['success'] == true) {
+      _reply.clear();
+      await _load();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? 'Could not send.'}')));
+    }
+  }
+
+  Future<void> _close() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Close this ticket?'),
+        content: const Text('You can open a new ticket any time.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Close ticket')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _api.closeSupportTicket(widget.ticketId);
+      _load();
+    }
+  }
+
+  Widget _bubble(String text, bool mine, String when) {
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: BoxDecoration(
+          color: mine ? const Color(0xFFE3F7EC) : Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16), topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(mine ? 16 : 4), bottomRight: Radius.circular(mine ? 4 : 16),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: const TextStyle(height: 1.45)),
+            const SizedBox(height: 4),
+            Text('${mine ? 'You' : 'KATSINASUB Support'}  ·  $when', style: const TextStyle(fontSize: 10.5, color: Colors.black45)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _ticket;
+    final closed = t != null && t['status'] == 'closed';
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F6F4),
+      appBar: AppBar(
+        title: Text(t == null ? 'Ticket' : '${t['ticket_no']}'),
+        actions: [if (t != null && !closed) TextButton(onPressed: _close, child: const Text('Solved'))],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : t == null
+              ? const Center(child: Text('Ticket not found.'))
+              : Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(14),
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(children: [Expanded(child: Text('${t['subject']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), _pill('${t['status_label']}', _statusColor('${t['status']}'))]),
+                                const SizedBox(height: 4),
+                                Text('${t['category_label']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                if ('${t['reference'] ?? ''}'.isNotEmpty) Text('Reference: ${t['reference']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _bubble('${t['message']}', true, '${t['created_at']}'.split('.').first),
+                          for (final r in _replies) _bubble('${r['message']}', r['from'] == 'me', '${r['created_at']}'.split('.').first),
+                        ],
+                      ),
+                    ),
+                    if (closed)
+                      const Padding(padding: EdgeInsets.all(16), child: Text('This ticket is closed. Open a new ticket if you still need help.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)))
+                    else
+                      SafeArea(
+                        top: false,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                          color: Colors.white,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(child: TextField(controller: _reply, minLines: 1, maxLines: 5, maxLength: 4000, decoration: const InputDecoration(hintText: 'Write a reply...', counterText: '', border: InputBorder.none))),
+                              IconButton.filled(onPressed: _busy ? null : _send, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send_rounded)),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+    );
+  }
+}

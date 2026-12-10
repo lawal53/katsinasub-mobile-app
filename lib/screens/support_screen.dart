@@ -3,6 +3,7 @@ import '../l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import 'chat_screen.dart';
+import 'support_tickets_screen.dart';
 import 'checkout_webview_screen.dart';
 import '../services/live_refresh.dart';
 
@@ -96,6 +97,7 @@ class _SupportScreenState extends State<SupportScreen>  with LiveRefresh {
                     child: Text('How can we help you?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   ),
                   _big(Icons.chat_bubble_outline, const Color(0xFF2E7D5B), 'Live Chat', 'Talk to our support team', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatScreen()))),
+                  _big(Icons.confirmation_number_outlined, const Color(0xFF0A1B36), 'Contact & Support Tickets', 'Open a ticket, track replies, quick answers', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SupportTicketsScreen()))),
                   if (wa.isNotEmpty)
                     _big(Icons.chat, const Color(0xFF25D366), 'WhatsApp Support', 'Message us on WhatsApp', () => launchUrl(Uri.parse('https://wa.me/${wa.replaceAll(RegExp(r'[^0-9]'), '')}'), mode: LaunchMode.externalApplication)),
                   if (group.isNotEmpty)
