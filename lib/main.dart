@@ -387,6 +387,8 @@ class _StartupGateState extends State<_StartupGate> {
   @override
   void initState() {
     super.initState();
+    // Cold start: any "went to background" time left over from an earlier run is stale.
+    LockService.instance.clearBackgroundMarker();
     _api.isLoggedIn().then((v) {
       if (!mounted) return;
       if (v) {
