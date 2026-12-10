@@ -597,6 +597,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           shown.add(r);
         } else {
           final bool hasDescription = description != null && description.trim().isNotEmpty;
+          if (upperTitle == 'DATA' && label == 'Amount') continue; // a data receipt shows no price
           if (hasDescription) {
             if (label == 'Description') continue;
             if (label == 'Amount') {
