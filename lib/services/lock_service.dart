@@ -58,9 +58,33 @@ class LockService {
   /// isolate being torn down and recreated while backgrounded — some
   /// Android devices do this under memory pressure without fully killing
   /// the process, which would otherwise silently reset this to null.
-  void onPause() {
-    _backgroundedAt = DateTime.now();
-    _secureStorage.write(key: _kBackgroundedAtKey, value: _backgroundedAt!.toIso8601String());
+  ///
+  /// IMPORTANT: Flutter reports `hidden` and `inactive` again on the way BACK to the app (paused -> hidden ->
+  /// inactive -> resumed). If each of those restarted the clock, the "time away" would always be ~0 and the
+  /// 5-minute lock would never fire. So only the FIRST pause event counts; later ones are ignored until the
+  /// app has been resumed and the marker cleared.
+  Future<void> onPause() async {
+    if (_backgroundedAt != null) return; // already away: keep the first time
+    final now = DateTime.now();
+    _backgroundedAt = now;
+    try {
+      // After the isolate was recreated while backgrounded, the earlier time is only in storage: keep that one.
+      final raw = await _secureStorage.read(key: _kBackgroundedAtKey);
+      final old = raw == null ? null : DateTime.tryParse(raw);
+      if (old != null && old.isBefore(now)) {
+        if (_backgroundedAt != null) _backgroundedAt = old; // (null = already resumed meanwhile)
+      } else {
+        await _secureStorage.write(key: _kBackgroundedAtKey, value: now.toIso8601String());
+        // The customer may already be back (resumed while the write was running): do not leave a stale marker.
+        if (_backgroundedAt == null) await _secureStorage.delete(key: _kBackgroundedAtKey);
+      }
+    } catch (_) {}
+  }
+
+  /// Forget the "went to background" time (cold start, or after the app was unlocked / resumed).
+  Future<void> clearBackgroundMarker() async {
+    _backgroundedAt = null;
+    try { await _secureStorage.delete(key: _kBackgroundedAtKey); } catch (_) {}
   }
 
   /// Call from the app's lifecycle observer when the app comes back to
@@ -80,6 +104,10 @@ class LockService {
     _secureStorage.delete(key: _kBackgroundedAtKey);
 
     if (bg != null && DateTime.now().difference(bg) >= inactivityLimit) {
+      // An account without a transaction PIN has nothing to unlock with, so it is never locked.
+      final me = _api.peekMe();
+      final user = me?['user'];
+      if (user is Map && user['has_transaction_pin'] == false) return false;
       _sessionUnlocked = false;
       locked.value = true;
       return true;
@@ -90,6 +118,7 @@ class LockService {
   void unlock() {
     _sessionUnlocked = true;
     locked.value = false;
+    clearBackgroundMarker();
   }
 
   void resetSessionUnlock() {

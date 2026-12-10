@@ -198,6 +198,47 @@ class ApiService {
     return res.statusCode == 200 ? res.body : null;
   }
 
+  /// The same statement as data (customer, period, totals, rows) so the app can build a PDF; null if it failed.
+  Future<Map<String, dynamic>?> walletStatementData({
+    String category = 'all', String q = '', String status = 'all', String direction = '', String from = '', String to = '',
+  }) async {
+    final uri = Uri.parse('$baseUrl/wallet-statement.php').replace(queryParameters: {
+      'format': 'json', 'category': category, 'q': q, 'status': status,
+      if (direction.isNotEmpty) 'direction': direction,
+      if (from.isNotEmpty) 'from': from,
+      if (to.isNotEmpty) 'to': to,
+    });
+    final res = await http.get(uri, headers: await _authHeaders()).timeout(const Duration(seconds: 60));
+    if (res.statusCode != 200) return null;
+    final d = jsonDecode(res.body);
+    return (d is Map && d['success'] == true) ? Map<String, dynamic>.from(d) : null;
+  }
+
+  // ---------- support tickets ----------
+  Future<Map<String, dynamic>> supportTickets() async {
+    final res = await http.get(Uri.parse('$baseUrl/tickets.php'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+    return jsonDecode(res.body);
+  }
+
+  Future<Map<String, dynamic>> supportTicket(int id) async {
+    final res = await http.get(Uri.parse('$baseUrl/tickets.php?id=$id'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+    return jsonDecode(res.body);
+  }
+
+  Future<Map<String, dynamic>> _ticketPost(Map<String, dynamic> body) async {
+    try {
+      final res = await http.post(Uri.parse('$baseUrl/tickets.php'), headers: await _authHeaders(), body: jsonEncode(body)).timeout(const Duration(seconds: 30));
+      return jsonDecode(res.body);
+    } catch (_) {
+      return {'success': false, 'message': 'Could not reach the server. Please check your connection.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> createSupportTicket({required String category, required String subject, required String message, String reference = ''}) =>
+      _ticketPost({'action': 'create', 'category': category, 'subject': subject, 'message': message, 'reference': reference});
+  Future<Map<String, dynamic>> replySupportTicket(int id, String message) => _ticketPost({'action': 'reply', 'id': id, 'message': message});
+  Future<Map<String, dynamic>> closeSupportTicket(int id) => _ticketPost({'action': 'close', 'id': id});
+
   Future<Map<String, dynamic>> dataPlans() async {
     return _getCached('dataplans', Uri.parse('$baseUrl/data-plans.php'), ttl: const Duration(seconds: 25), soft: const Duration(seconds: 15));
   }
