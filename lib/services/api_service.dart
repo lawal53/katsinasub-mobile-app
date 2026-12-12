@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api_cache.dart';
@@ -212,6 +213,15 @@ class ApiService {
     if (res.statusCode != 200) return null;
     final d = jsonDecode(res.body);
     return (d is Map && d['success'] == true) ? Map<String, dynamic>.from(d) : null;
+  }
+
+  /// The verification result as a PDF (built by the server in KATSINASUB's own format). null if it could not be made.
+  Future<Uint8List?> identitySlipPdf(String reference) async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/identity-slip.php?ref=${Uri.encodeQueryComponent(reference)}'), headers: await _authHeaders()).timeout(const Duration(seconds: 60));
+      if (res.statusCode == 200 && (res.headers['content-type'] ?? '').contains('application/pdf')) return res.bodyBytes;
+    } catch (_) {}
+    return null;
   }
 
   // ---------- support tickets ----------
@@ -447,16 +457,26 @@ class ApiService {
   }
 
   // ---- NIN / BVN Verification ----
-  Future<Map<String, dynamic>> verifyNin({required String method, required String slipType, required String nin, required String transactionPin}) async {
+  Future<Map<String, dynamic>> verifyNin({required String method, required String slipType, required String nin, required String transactionPin, bool consent = false}) async {
     final res = await _post(Uri.parse('$baseUrl/verify-nin.php'), headers: await _authHeaders(),
-        body: jsonEncode({'method': method, 'slip_type': slipType, 'nin': nin, 'transaction_pin': transactionPin}));
+        body: jsonEncode({'method': method, 'slip_type': slipType, 'nin': nin, 'transaction_pin': transactionPin, 'consent': consent}));
     return jsonDecode(res.body);
   }
 
-  Future<Map<String, dynamic>> verifyBvn({required String bvn, required String transactionPin}) async {
+  Future<Map<String, dynamic>> verifyBvn({required String bvn, required String transactionPin, bool consent = false}) async {
     final res = await _post(Uri.parse('$baseUrl/verify-bvn.php'), headers: await _authHeaders(),
-        body: jsonEncode({'bvn': bvn, 'transaction_pin': transactionPin}));
+        body: jsonEncode({'bvn': bvn, 'transaction_pin': transactionPin, 'consent': consent}));
     return jsonDecode(res.body);
+  }
+
+  /// Prices, open slips and the failed-verification charges, as the admin set them (for the confirm pop-up).
+  Future<Map<String, dynamic>> identityInfo() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/identity-info.php'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+      return jsonDecode(res.body);
+    } catch (_) {
+      return {'success': false};
+    }
   }
 
   // ---- Recharge / Data Card Printing ----
