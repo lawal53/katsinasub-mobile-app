@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:share_plus/share_plus.dart';
 import '../l10n.dart';
+import '../services/identity_pdf_actions.dart';
 import 'buy_airtime_screen.dart';
 import 'buy_data_screen.dart';
 import '../services/api_service.dart';
@@ -342,6 +344,16 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final bool isAirtime = upperTitle == 'AIRTIME';
     // "Buy again" (data and airtime): opens the buy page with the same phone number filled in.
     final String buyAgainPhone = (_rowValue(rows, 'Phone Number') ?? '').trim();
+    // NIN / BVN receipt: the photo the provider returned, and the "Download PDF" button.
+    final Map<String, dynamic> idInfo = (_data!['identity'] is Map) ? Map<String, dynamic>.from(_data!['identity']) : {};
+    final String idPhoto = '${idInfo['photo'] ?? ''}';
+    Uint8List? idPhotoBytes;
+    if (idPhoto.contains('base64,')) {
+      try { idPhotoBytes = base64Decode(idPhoto.split('base64,').last); } catch (_) {}
+    } else if (idPhoto.length > 100 && !idPhoto.startsWith('http')) {
+      try { idPhotoBytes = base64Decode(idPhoto); } catch (_) {}
+    }
+    final bool idPdf = idInfo['pdf'] == true;
     final bool canBuyAgain = (upperTitle == 'DATA' || isAirtime) && RegExp(r'^[0-9+]{7,15}$').hasMatch(buyAgainPhone);
     final bool isExam = upperTitle.contains('EXAM');
     final bool isWithdraw = upperTitle.contains('WITHDRAW');
@@ -686,6 +698,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                         const SizedBox(height: 2),
                                         Text('${_rowValue(rows, 'Time')}', style: const TextStyle(fontSize: 10.5, color: Colors.black45)),
                                       ],
+                                      if (idPhotoBytes != null) ...[
+                                        const SizedBox(height: 8),
+                                        ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(idPhotoBytes, width: 84, height: 104, fit: BoxFit.cover)),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -776,6 +792,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     ),
                   ],
                 ),
+                if (idPdf) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: () => showIdentityPdfSheet(context, widget.reference, '${idInfo['type'] ?? ''}'),
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: const Text('Download PDF'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  ),
+                ],
                 if (canBuyAgain) ...[
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(

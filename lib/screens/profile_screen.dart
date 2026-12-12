@@ -9,6 +9,7 @@ import 'bonus_transfer_screen.dart';
 import 'checkout_webview_screen.dart';
 import 'notifications_screen.dart';
 import 'referral_screen.dart';
+import 'my_details_screen.dart';
 import 'welcome_screen.dart';
 import '../services/live_refresh.dart';
 
@@ -107,6 +108,7 @@ class _ProfileScreenState extends State<ProfileScreen>  with LiveRefresh {
               ),
             ),
             const SizedBox(height: 10),
+            _item(Icons.badge_outlined, 'My Details', () => _open(const MyDetailsScreen())),
             _item(Icons.settings_outlined, 'Account Settings', () => _open(const AccountSettingsScreen())),
             _item(Icons.share_outlined, 'Referral', () => _open(const ReferralScreen())),
             _item(Icons.card_giftcard, 'Bonus Transfer', () => _open(const BonusTransferScreen())),

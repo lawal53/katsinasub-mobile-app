@@ -1,3 +1,4 @@
+import '../services/service_flags.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import '../currency.dart';
@@ -60,6 +61,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
     final c = _api.peekMe();
     if (c != null && c['success'] == true) {
       _user = c['user'];
+      ServiceFlags.update(c);
       _notice = '${c['home_notice'] ?? c['home_notice_text'] ?? ''}'.trim();
       _goodNews = _extractGoodNews(c['good_news'] ?? c['home_good_news']);
       _dataUsage = c['data_usage'] is Map ? Map<String, dynamic>.from(c['data_usage']) : {};
@@ -96,6 +98,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
     }
     final meRes = await _api.me(forceRefresh: forceRefresh);
     if (!mounted) return;
+    if (meRes['success'] == true) ServiceFlags.update(meRes);
     setState(() {
       _user = meRes['success'] == true ? meRes['user'] : _user;
       _notice = meRes['success'] == true ? '${meRes['home_notice'] ?? meRes['home_notice_text'] ?? ''}'.trim() : _notice;
@@ -334,21 +337,21 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.98,
                 children: [
-                  ServiceTile(emoji: '📶', label: 'Data', onTap: () => _openAndRefresh(const BuyDataScreen())),
-                  ServiceTile(emoji: '📱', label: 'Airtime', onTap: () => _openAndRefresh(const BuyAirtimeScreen())),
-                  ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => _openAndRefresh(const BuyExamPinScreen())),
-                  ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => _openAndRefresh(const BuyElectricityScreen())),
-                  ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => _openAndRefresh(const BuyCableScreen())),
+                  if (ServiceFlags.on('data')) ServiceTile(emoji: '📶', label: 'Data', onTap: () => _openAndRefresh(const BuyDataScreen())),
+                  if (ServiceFlags.on('airtime')) ServiceTile(emoji: '📱', label: 'Airtime', onTap: () => _openAndRefresh(const BuyAirtimeScreen())),
+                  if (ServiceFlags.on('exam_pin')) ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => _openAndRefresh(const BuyExamPinScreen())),
+                  if (ServiceFlags.on('electricity')) ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => _openAndRefresh(const BuyElectricityScreen())),
+                  if (ServiceFlags.on('cable')) ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => _openAndRefresh(const BuyCableScreen())),
                   ServiceTile(emoji: '💬', label: 'Bulk SMS', onTap: () => _openAndRefresh(const BulkSmsScreen())),
                   ServiceTile(emoji: '👥', label: 'Referral', onTap: () => _openAndRefresh(const ReferralScreen())),
-                  ServiceTile(
+                  if (ServiceFlags.on('cable') || ServiceFlags.on('electricity')) ServiceTile(
                     icon: Icons.verified_user, iconColor: const Color(0xFF1B9E55), label: 'Bill Payment',
                     onTap: () => _chooser('Bill Payment', [
-                      (Icons.tv, 'Cable TV', () => _openAndRefresh(const BuyCableScreen())),
-                      (Icons.bolt, 'Electricity', () => _openAndRefresh(const BuyElectricityScreen())),
+                      if (ServiceFlags.on('cable')) (Icons.tv, 'Cable TV', () => _openAndRefresh(const BuyCableScreen())),
+                      if (ServiceFlags.on('electricity')) (Icons.bolt, 'Electricity', () => _openAndRefresh(const BuyElectricityScreen())),
                     ]),
                   ),
-                  ServiceTile(
+                  if (ServiceFlags.on('transfer')) ServiceTile(
                     icon: Icons.sync_alt, iconColor: const Color(0xFF1E6FD9), label: 'Money Transfer',
                     onTap: () => _chooser('Money Transfer', [
                       (Icons.person_outline, 'Transfer', () => _openAndRefresh(const TransferScreen())),
@@ -533,17 +536,17 @@ class AllServicesScreen extends StatelessWidget {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     }
     final tiles = <ServiceTile>[
-      ServiceTile(emoji: '📶', label: 'Data', onTap: () => go(const BuyDataScreen())),
-      ServiceTile(emoji: '📱', label: 'Airtime', onTap: () => go(const BuyAirtimeScreen())),
-      ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => go(const BuyExamPinScreen())),
-      ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => go(const BuyElectricityScreen())),
-      ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => go(const BuyCableScreen())),
+      if (ServiceFlags.on('data')) ServiceTile(emoji: '📶', label: 'Data', onTap: () => go(const BuyDataScreen())),
+      if (ServiceFlags.on('airtime')) ServiceTile(emoji: '📱', label: 'Airtime', onTap: () => go(const BuyAirtimeScreen())),
+      if (ServiceFlags.on('exam_pin')) ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => go(const BuyExamPinScreen())),
+      if (ServiceFlags.on('electricity')) ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => go(const BuyElectricityScreen())),
+      if (ServiceFlags.on('cable')) ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => go(const BuyCableScreen())),
       ServiceTile(emoji: '💬', label: 'Bulk SMS', onTap: () => go(const BulkSmsScreen())),
-      ServiceTile(emoji: '🆔', label: 'NIN Verify', onTap: () => go(const NinVerificationScreen())),
-      ServiceTile(emoji: '🏦', label: 'BVN Verify', onTap: () => go(const BvnVerificationScreen())),
-      ServiceTile(emoji: '🖨️', label: 'Recharge Card', onTap: () => go(const CardPrintingScreen(cardType: 'recharge'))),
-      ServiceTile(emoji: '🖨️', label: 'Data Card', onTap: () => go(const CardPrintingScreen(cardType: 'data'))),
-      ServiceTile(emoji: '💵', label: 'Airtime2Cash', onTap: () => go(const AirtimeToCashScreen())),
+      if (ServiceFlags.on('nin')) ServiceTile(emoji: '🆔', label: 'NIN Verify', onTap: () => go(const NinVerificationScreen())),
+      if (ServiceFlags.on('bvn')) ServiceTile(emoji: '🏦', label: 'BVN Verify', onTap: () => go(const BvnVerificationScreen())),
+      if (ServiceFlags.on('recharge_card')) ServiceTile(emoji: '🖨️', label: 'Recharge Card', onTap: () => go(const CardPrintingScreen(cardType: 'recharge'))),
+      if (ServiceFlags.on('data_card')) ServiceTile(emoji: '🖨️', label: 'Data Card', onTap: () => go(const CardPrintingScreen(cardType: 'data'))),
+      if (ServiceFlags.on('airtime_to_cash')) ServiceTile(emoji: '💵', label: 'Airtime2Cash', onTap: () => go(const AirtimeToCashScreen())),
       ServiceTile(emoji: '🎁', label: 'Bonus Transfer', onTap: () => go(const BonusTransferScreen())),
       ServiceTile(emoji: '👥', label: 'Referral', onTap: () => go(const ReferralScreen())),
       ServiceTile(emoji: '🧾', label: 'History', onTap: () => go(const WalletSummaryScreen())),
