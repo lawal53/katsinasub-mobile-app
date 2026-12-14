@@ -7,6 +7,7 @@ import '../widgets/pin_field.dart';
 import '../purchase_result.dart';
 import '../services/api_service.dart';
 import 'verify_contact_screen.dart';
+import 'identity_verification_screen.dart';
 import 'transfer_limit_request_screen.dart';
 import 'receipt_screen.dart';
 
@@ -30,7 +31,8 @@ class _TransferScreenState extends State<TransferScreen> {
 
   bool _loading = true;
   bool _busy = false;
-  bool _emailVerified = true;
+  int _kycLevel = 2; // transfers need Level 2 (email + BVN); the server checks it too
+  bool get _emailVerified => _kycLevel >= 2; // name kept: "allowed to transfer"
   double _limit = 50000;
   List<dynamic> _history = [];
   List<dynamic> _recents = [];
@@ -99,7 +101,7 @@ class _TransferScreenState extends State<TransferScreen> {
     final cHist = _api.peekKey('transfer_history');
     if (cMe != null && cMe['success'] == true && mounted) {
       setState(() {
-        _emailVerified = cMe['user']['email_verified'] == true;
+        _kycLevel = (cMe['user']['kyc_level'] as num?)?.toInt() ?? (cMe['user']['email_verified'] == true ? 1 : 0);
         _limit = ((cMe['user']['transfer_limit'] as num?)?.toDouble()) ?? 50000;
         _applyHistory(cHist);
         _loading = false;
@@ -112,7 +114,7 @@ class _TransferScreenState extends State<TransferScreen> {
     if (!mounted) return;
     setState(() {
       if (me['success'] == true) {
-        _emailVerified = me['user']['email_verified'] == true;
+        _kycLevel = (me['user']['kyc_level'] as num?)?.toInt() ?? (me['user']['email_verified'] == true ? 1 : 0);
         _limit = ((me['user']['transfer_limit'] as num?)?.toDouble()) ?? 50000;
       }
       if (hist['success'] == true) {
@@ -266,14 +268,17 @@ class _TransferScreenState extends State<TransferScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('You must verify your email before you can send a transfer.', style: TextStyle(color: Color(0xFFB3261E))),
+                  Text(_kycLevel == 0
+                      ? 'To transfer you need a Level 2 account. Verify your email first, then verify your identity with your BVN.'
+                      : 'To transfer you need a Level 2 account. Verify your identity with your BVN.', style: const TextStyle(color: Color(0xFFB3261E))),
                   const SizedBox(height: 8),
                   OutlinedButton(
                     onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VerifyContactScreen(type: 'email')));
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _kycLevel == 0 ? const VerifyContactScreen(type: 'email') : const IdentityVerificationScreen()));
+                      await _api.me();
                       _load();
                     },
-                    child: const Text('Verify now'),
+                    child: Text(_kycLevel == 0 ? 'Verify email' : 'Verify BVN'),
                   ),
                 ],
               ),

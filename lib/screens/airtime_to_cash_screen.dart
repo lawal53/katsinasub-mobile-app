@@ -5,6 +5,8 @@ import '../services/api_service.dart';
 import 'receipt_screen.dart' show statusColor, statusLabel;
 import 'support_menu.dart';
 import '../widgets/phone_field.dart';
+import 'verify_contact_screen.dart';
+import 'identity_verification_screen.dart';
 
 /// Airtime-to-Cash — same per-network discount, destination number and
 /// live "you'll receive ₦X" hint as the website, plus the same request
@@ -39,6 +41,39 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
       final nets = res['success'] == true ? (res['networks'] as List) : [];
       _network = nets.isNotEmpty ? nets.first as String : null;
     });
+  }
+
+  // 'email' / 'identity' when the account is below Level 2 (the server checks this too), otherwise null.
+  String? get _kycRequired {
+    final v = _data?['kyc_required'];
+    return v == null ? null : '$v';
+  }
+
+  Widget _kycBanner() {
+    final needEmail = _kycRequired == 'email';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(needEmail
+              ? 'To use Airtime to Cash you need a Level 2 account. Verify your email first, then verify your identity with your BVN.'
+              : 'To use Airtime to Cash you need a Level 2 account. Verify your identity with your BVN.', style: const TextStyle(color: Color(0xFFB3261E))),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => needEmail ? const VerifyContactScreen(type: 'email') : const IdentityVerificationScreen()));
+              await _api.me();
+              _load();
+            },
+            child: Text(needEmail ? 'Verify email' : 'Verify BVN'),
+          ),
+        ],
+      ),
+    );
   }
 
   Map<String, dynamic>? get _networkCfg {
@@ -117,6 +152,7 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          if (_kycRequired != null) _kycBanner(),
           const Text('Convert Airtime to Cash', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
           const Text('Send airtime to the number shown below and get paid to your wallet, minus the network\'s discount.', style: TextStyle(fontSize: 12, color: Colors.black54)),
@@ -161,7 +197,7 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
           PhoneField(controller: _senderPhoneCtrl, labelText: tr("Number You'll Send From"), hintText: '08012345678'),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: _busy || _network == null ? null : _submit,
+            onPressed: _busy || _network == null || _kycRequired != null ? null : _submit,
             child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Submit Request'),
           ),
           const SizedBox(height: 24),

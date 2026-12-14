@@ -5,7 +5,6 @@ import '../currency.dart';
 import '../theme.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/api_service.dart';
-import '../services/notification_service.dart';
 import 'wallet_summary_screen.dart';
 import 'buy_data_screen.dart';
 import 'buy_airtime_screen.dart';
@@ -27,7 +26,8 @@ import 'transfer_screen.dart';
 import 'checkout_webview_screen.dart';
 import 'fund_wallet_screen.dart';
 import 'support_menu.dart';
-import 'welcome_screen.dart';
+import 'my_details_screen.dart';
+import 'identity_verification_screen.dart';
 
 import 'rewards_screen.dart';
 import '../widgets/marquee_banner.dart';
@@ -112,28 +112,6 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
     }
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Logout'),
-        content: const Text('Are you sure you want to log out of your account?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await _api.logout(fcmToken: NotificationService().currentToken);
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (r) => false);
-  }
-
   Future<void> _openAndRefresh(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     _load();
@@ -182,6 +160,21 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
 
     return Scaffold(
       appBar: AppBar(
+        // The three-line menu is gone (everything in it lives in Profile). The app logo takes its place;
+        // tapping it opens My Details, where the customer sees all their details and their account level.
+        automaticallyImplyLeading: false,
+        leadingWidth: 60,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12, top: 8, bottom: 8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _openAndRefresh(const MyDetailsScreen()),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset('assets/logo.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.account_circle_outlined, color: cs.primary, size: 32)),
+            ),
+          ),
+        ),
         title: Text('Hi, ${_user?['full_name']?.split(' ')?.first ?? ''}'),
         actions: [
           ValueListenableBuilder<ThemeMode>(
@@ -209,7 +202,6 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
           ),
         ],
       ),
-      drawer: _buildAccountDrawer(),
       body: RefreshIndicator(
         onRefresh: () async { final ok = await _api.refreshAll(); await _load(); if (mounted) showRefreshResult(context, ok); },
         child: ListView(
@@ -370,6 +362,9 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
 
   Widget _packageCard() {
     final tier = '${_user?['account_type'] ?? 'regular'}';
+    final level = (_user?['kyc_level'] as num?)?.toInt() ?? ((_user?['email_verified'] == true) ? 1 : 0);
+    final levelColor = level >= 2 ? Colors.green.shade700 : (level == 1 ? Colors.orange.shade800 : Colors.red.shade600);
+    final levelHint = level >= 2 ? 'Verified' : (level == 1 ? 'Verify BVN to reach Level 2' : 'Verify your email');
     final tierDesc = tier == 'api'
         ? "You're on the API tier – you get the best pricing across the platform."
         : tier == 'agent'
@@ -381,8 +376,11 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Current Package: ${tier.toUpperCase()}'),
-          content: Text(tierDesc),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          content: Text('$tierDesc\n\nAccount level: Level $level - $levelHint.'),
+          actions: [
+            if (level < 2) TextButton(onPressed: () { Navigator.pop(ctx); _openAndRefresh(level == 0 ? const VerifyContactScreen(type: 'email') : const IdentityVerificationScreen()); }, child: Text(level == 0 ? 'Verify email' : 'Verify BVN')),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          ],
         ),
       ),
       child: Container(
@@ -395,93 +393,30 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Current Package: ${tier.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  Row(
+                    children: [
+                      Flexible(child: Text('Current Package: ${tier.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(color: levelColor.withOpacity(0.14), borderRadius: BorderRadius.circular(20), border: Border.all(color: levelColor.withOpacity(0.5))),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(level >= 2 ? Icons.verified : Icons.shield_outlined, size: 13, color: levelColor),
+                            const SizedBox(width: 4),
+                            Text('Level $level', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: levelColor)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   Text(tierDesc, style: const TextStyle(fontSize: 12.5)),
                 ],
               ),
             ),
             const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAccountDrawer() {
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DrawerHeader(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_user?['full_name'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  Text(_user?['email'] ?? '', style: const TextStyle(fontSize: 12)),
-                ],
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.language),
-              title: const Text('Language'),
-              onTap: () async { Navigator.pop(context); await showLanguagePicker(context); if (mounted) setState(() {}); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Account Settings'),
-              onTap: () { Navigator.pop(context); _openAndRefresh(const AccountSettingsScreen()); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.receipt_long),
-              title: const Text('Transaction History'),
-              onTap: () { Navigator.pop(context); _openAndRefresh(const WalletSummaryScreen()); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet),
-              title: const Text('Fund Wallet'),
-              onTap: () { Navigator.pop(context); _openAndRefresh(const FundWalletScreen()); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.share),
-              title: const Text('Referral'),
-              onTap: () { Navigator.pop(context); _openAndRefresh(const ReferralScreen()); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.card_giftcard),
-              title: const Text('Bonus Transfer'),
-              onTap: () { Navigator.pop(context); _openAndRefresh(const BonusTransferScreen()); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.notifications_outlined),
-              title: const Text('Notifications'),
-              onTap: () { Navigator.pop(context); _openAndRefresh(const NotificationsScreen()); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('Get Help'),
-              onTap: () { Navigator.pop(context); showSupportMenu(context); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text('Privacy Policy'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const CheckoutWebViewScreen(
-                    url: 'https://katsinasub.com/privacy-policy.php',
-                    title: 'Privacy Policy',
-                  ),
-                ));
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Colors.red),
-              title: const Text('Logout', style: TextStyle(color: Colors.red)),
-              onTap: _logout,
-            ),
           ],
         ),
       ),
