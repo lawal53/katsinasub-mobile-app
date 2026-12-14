@@ -434,6 +434,18 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
+  // ---- Account level (Level 0 / 1 / 2) and BVN verification ----
+  Future<Map<String, dynamic>> kycStatus() async {
+    final res = await http.get(Uri.parse('$baseUrl/verify-identity.php'), headers: await _authHeaders());
+    return jsonDecode(res.body);
+  }
+
+  Future<Map<String, dynamic>> verifyBvnKyc({required String bvn, required String dob, required bool consent}) async {
+    final res = await _post(Uri.parse('$baseUrl/verify-identity.php'), headers: await _authHeaders(),
+        body: jsonEncode({'bvn': bvn, 'dob': dob, 'consent': consent}));
+    return jsonDecode(res.body);
+  }
+
   // ---- Transfer To KATSINASUB User ----
   Future<Map<String, dynamic>> transfer({required String identifier, required double amount, required String transactionPin}) async {
     final res = await _post(Uri.parse('$baseUrl/transfer.php'), headers: await _authHeaders(),
