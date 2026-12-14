@@ -244,9 +244,26 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> createSupportTicket({required String category, required String subject, required String message, String reference = ''}) =>
-      _ticketPost({'action': 'create', 'category': category, 'subject': subject, 'message': message, 'reference': reference});
-  Future<Map<String, dynamic>> replySupportTicket(int id, String message) => _ticketPost({'action': 'reply', 'id': id, 'message': message});
+  /// $attachment: a screenshot or PDF the customer picked, same as Live Chat — sent as multipart/form-data when present.
+  Future<Map<String, dynamic>> createSupportTicket({required String category, required String subject, required String message, String reference = '', File? attachment}) =>
+      _ticketPostMaybeFile({'action': 'create', 'category': category, 'subject': subject, 'message': message, 'reference': reference}, attachment);
+  Future<Map<String, dynamic>> replySupportTicket(int id, String message, {File? attachment}) =>
+      _ticketPostMaybeFile({'action': 'reply', 'id': '$id', 'message': message}, attachment);
+
+  Future<Map<String, dynamic>> _ticketPostMaybeFile(Map<String, String> fields, File? attachment) async {
+    if (attachment == null) return _ticketPost(fields);
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/tickets.php'));
+      request.headers.addAll(await _authHeaderOnly());
+      request.fields.addAll(fields);
+      request.files.add(await http.MultipartFile.fromPath('attachment', attachment.path));
+      final streamed = await request.send();
+      final body = await streamed.stream.bytesToString();
+      return jsonDecode(body);
+    } catch (_) {
+      return {'success': false, 'message': 'Could not reach the server. Please check your connection.'};
+    }
+  }
   Future<Map<String, dynamic>> closeSupportTicket(int id) => _ticketPost({'action': 'close', 'id': id});
 
   Future<Map<String, dynamic>> dataPlans() async {
