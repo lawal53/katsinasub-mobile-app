@@ -1,6 +1,17 @@
 // Generated Hausa dictionary. Key = the English text used in the app.
 // Missing keys simply show in English.
 const Map<String, String> kHausa = {
+  'Account Level': 'Matakin Asusu',
+  'Account level': 'Matakin asusu',
+  'Verify email': 'Tabbatar da email',
+  'Verify with your BVN': 'Tabbatar da BVN ɗinka',
+  'Verification successful': 'An tabbatar cikin nasara',
+  'Date of birth': 'Ranar haihuwa',
+  'BVN (11 digits)': 'BVN (lambobi 11)',
+  'Enter your 11-digit BVN.': 'Shigar da BVN ɗinka mai lambobi 11.',
+  'Choose your date of birth.': 'Zaɓi ranar haihuwarka.',
+  'Identity verified': 'An tabbatar da shaidarka',
+  'Verify your email first': 'Fara tabbatar da email ɗinka',
   'A problem occurred while crediting your wallet. Contact support with your reference.': 'An samu matsala wajen saka kuɗi a wallet ɗinka. Tuntuɓi support tare da reference ɗinka.',
   'A problem occurred while processing the order. No funds were deducted.': 'An samu matsala wajen aiwatar da odar. Ba a cire wani kuɗi ba.',
   'A problem occurred, nothing was transferred. Please try again.': 'An samu matsala, ba a canja komai ba. Da fatan a sake gwadawa.',
