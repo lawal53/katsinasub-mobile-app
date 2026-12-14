@@ -16,6 +16,28 @@ APP_ID="com.katsinasub.app"
 echo "==> Creating platform folders (android/, ios/) if missing..."
 flutter create --org "$ORG" --platforms android,ios .
 
+echo "==> Pre-installing the Android NDK (with retries) ..."
+# Gradle downloads the NDK by itself during the build, and when that download is cut or corrupted
+# the whole build fails with "Error reading Zip content from a SeekableByteChannel" (NDK 28.2.x).
+# Installing it first, with retries and a clean folder between tries, makes the build reliable.
+# This step never fails the build: if all tries fail, Gradle simply tries its own download as before.
+NDK_VER="28.2.13676358"
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+if [ -x "$SDKM" ]; then
+  for i in 1 2 3 4; do
+    rm -rf "$SDK_ROOT/ndk/$NDK_VER"
+    if yes | "$SDKM" --install "ndk;$NDK_VER" >/dev/null 2>&1 && [ -f "$SDK_ROOT/ndk/$NDK_VER/source.properties" ]; then
+      echo "==> NDK $NDK_VER installed (try $i)."
+      break
+    fi
+    echo "==> NDK install try $i failed, retrying in 15s ..."
+    sleep 15
+  done
+else
+  echo "==> sdkmanager not found at $SDKM - skipping NDK pre-install."
+fi
+
 if [ -f "android/app/build.gradle.kts" ]; then
   KTS=true
   APP_GRADLE="android/app/build.gradle.kts"
