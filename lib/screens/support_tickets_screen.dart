@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n.dart';
@@ -242,12 +244,26 @@ class NewTicketScreen extends StatefulWidget {
 }
 
 class _NewTicketScreenState extends State<NewTicketScreen> {
+  static const int _maxAttachmentBytes = 5 * 1024 * 1024;
   final _api = ApiService();
   final _subject = TextEditingController();
   final _message = TextEditingController();
   late final TextEditingController _reference = TextEditingController(text: widget.initialReference);
   String? _category;
   bool _busy = false;
+  File? _attachment;
+
+  Future<void> _pickAttachment() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf']);
+    if (result == null || result.files.single.path == null) return;
+    final file = File(result.files.single.path!);
+    if (await file.length() > _maxAttachmentBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File is too large. Maximum size is 5MB.')));
+      return;
+    }
+    setState(() => _attachment = file);
+  }
 
   @override
   void dispose() {
@@ -263,7 +279,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
       return;
     }
     setState(() => _busy = true);
-    final r = await _api.createSupportTicket(category: _category!, subject: _subject.text.trim(), message: _message.text.trim(), reference: _reference.text.trim());
+    final r = await _api.createSupportTicket(category: _category!, subject: _subject.text.trim(), message: _message.text.trim(), reference: _reference.text.trim(), attachment: _attachment);
     if (!mounted) return;
     setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? ''}')));
@@ -294,6 +310,20 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
           TextField(controller: _message, maxLength: 4000, minLines: 6, maxLines: 10, decoration: const InputDecoration(labelText: 'Describe the problem', alignLabelWithHint: true, border: OutlineInputBorder())),
           const SizedBox(height: 6),
           const Text('Never send your password or transaction PIN. We will never ask for them.', style: TextStyle(fontSize: 12, color: Colors.black45)),
+          const SizedBox(height: 14),
+          if (_attachment != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(color: Colors.black.withOpacity(0.05), borderRadius: BorderRadius.circular(10)),
+              child: Row(children: [
+                Icon(_attachment!.path.toLowerCase().endsWith('.pdf') ? Icons.picture_as_pdf_outlined : Icons.image_outlined, size: 20),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_attachment!.path.split('/').last, overflow: TextOverflow.ellipsis)),
+                IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _attachment = null)),
+              ]),
+            )
+          else
+            OutlinedButton.icon(onPressed: _pickAttachment, icon: const Icon(Icons.attach_file), label: const Text('Attach a screenshot or PDF')),
           const SizedBox(height: 18),
           SizedBox(
             height: 54,
@@ -317,6 +347,7 @@ class TicketDetailScreen extends StatefulWidget {
 }
 
 class _TicketDetailScreenState extends State<TicketDetailScreen> {
+  static const int _maxAttachmentBytes = 5 * 1024 * 1024;
   final _api = ApiService();
   final _reply = TextEditingController();
   final _scroll = ScrollController();
@@ -324,6 +355,19 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   List<dynamic> _replies = [];
   bool _loading = true;
   bool _busy = false;
+  File? _attachment;
+
+  Future<void> _pickAttachment() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf']);
+    if (result == null || result.files.single.path == null) return;
+    final file = File(result.files.single.path!);
+    if (await file.length() > _maxAttachmentBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File is too large. Maximum size is 5MB.')));
+      return;
+    }
+    setState(() => _attachment = file);
+  }
 
   @override
   void initState() {
@@ -359,13 +403,15 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   Future<void> _send() async {
     final text = _reply.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _attachment == null) return;
     setState(() => _busy = true);
-    final r = await _api.replySupportTicket(widget.ticketId, text);
+    final attachment = _attachment;
+    final r = await _api.replySupportTicket(widget.ticketId, text, attachment: attachment);
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['success'] == true) {
       _reply.clear();
+      setState(() => _attachment = null);
       await _load();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? 'Could not send.'}')));
@@ -390,7 +436,9 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     }
   }
 
-  Widget _bubble(String text, bool mine, String when) {
+  Widget _bubble(String text, bool mine, String when, [Map<String, dynamic>? attachment]) {
+    final url = attachment == null ? null : '${attachment['url'] ?? ''}';
+    final isImage = (attachment?['type'] ?? '') == 'image';
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -407,7 +455,24 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(text, style: const TextStyle(height: 1.45)),
+            if (text.isNotEmpty) Text(text, style: const TextStyle(height: 1.45)),
+            if (url != null && url.isNotEmpty) ...[
+              if (text.isNotEmpty) const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                child: isImage
+                    ? ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 180, height: 180, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)))
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(color: Colors.black.withOpacity(0.06), borderRadius: BorderRadius.circular(10)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text('${attachment?['name'] ?? 'Attachment'}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                        ]),
+                      ),
+              ),
+            ],
             const SizedBox(height: 4),
             Text('${mine ? 'You' : 'KATSINASUB Support'}  ·  $when', style: const TextStyle(fontSize: 10.5, color: Colors.black45)),
           ],
@@ -451,8 +516,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          _bubble('${t['message']}', true, '${t['created_at']}'.split('.').first),
-                          for (final r in _replies) _bubble('${r['message']}', r['from'] == 'me', '${r['created_at']}'.split('.').first),
+                          _bubble('${t['message']}', true, '${t['created_at']}'.split('.').first, (t['attachment'] is Map) ? Map<String, dynamic>.from(t['attachment']) : null),
+                          for (final r in _replies) _bubble('${r['message']}', r['from'] == 'me', '${r['created_at']}'.split('.').first, (r['attachment'] is Map) ? Map<String, dynamic>.from(r['attachment']) : null),
                         ],
                       ),
                     ),
@@ -462,13 +527,31 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                       SafeArea(
                         top: false,
                         child: Container(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                           color: Colors.white,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Expanded(child: TextField(controller: _reply, minLines: 1, maxLines: 5, maxLength: 4000, decoration: const InputDecoration(hintText: 'Write a reply...', counterText: '', border: InputBorder.none))),
-                              IconButton.filled(onPressed: _busy ? null : _send, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send_rounded)),
+                              if (_attachment != null)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                                  child: Row(children: [
+                                    Icon(_attachment!.path.toLowerCase().endsWith('.pdf') ? Icons.picture_as_pdf_outlined : Icons.image_outlined, size: 18),
+                                    const SizedBox(width: 6),
+                                    Expanded(child: Text(_attachment!.path.split('/').last, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                                    IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => _attachment = null)),
+                                  ]),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 4, 8, 8),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    IconButton(onPressed: _pickAttachment, icon: const Icon(Icons.attach_file)),
+                                    Expanded(child: TextField(controller: _reply, minLines: 1, maxLines: 5, maxLength: 4000, decoration: const InputDecoration(hintText: 'Write a reply...', counterText: '', border: InputBorder.none))),
+                                    IconButton.filled(onPressed: _busy ? null : _send, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send_rounded)),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
