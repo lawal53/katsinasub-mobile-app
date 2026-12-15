@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
+import 'dart:async';
 import '../currency.dart';
+import '../services/api_service.dart';
 
 /// "Use a reward" picker: the customer's reward vouchers that work for THIS purchase
 /// (the server already filtered them by the admin's rules). Tap one to apply it, tap it again to remove it.
@@ -89,6 +91,112 @@ class OrderSummaryCard extends StatelessWidget {
           _row(discount > 0 ? 'You pay' : 'Amount to be deducted', '₦${nairaAmount(toPay)}', bold: true, size: 16, color: cs.primary),
         ],
       ),
+    );
+  }
+}
+
+
+/// Drop-in "reward + order summary" block for the purchase screens that have no plan list of their own (Cable, Electricity,
+/// Exam Pins, Bulk SMS, Card Printing, NIN, BVN). It shows the customer's rewards that fit THIS purchase, and the order
+/// summary (price, reward discount, discount method, amount to pay). The server re-checks everything when the customer pays.
+class VoucherSummary extends StatefulWidget {
+  final String service; // cable | electricity | exam_pin | bulk_sms | card | nin | bvn
+  final String? network;
+  final double price;
+  final String item;
+  const VoucherSummary({super.key, required this.service, this.network, required this.price, required this.item});
+  @override
+  State<VoucherSummary> createState() => _VoucherSummaryState();
+}
+
+class _VoucherSummaryState extends State<VoucherSummary> {
+  final _api = ApiService();
+  List<dynamic> _eligible = [];
+  int? _selected;
+  Map<String, dynamic>? _summary;
+  String? _error;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    ApiService.pendingVoucher.addListener(_onPending);
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(covariant VoucherSummary old) {
+    super.didUpdateWidget(old);
+    if (old.price != widget.price || old.network != widget.network || old.service != widget.service) _schedule();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    ApiService.pendingVoucher.removeListener(_onPending);
+    if (_selected != null) ApiService.pendingVoucher.value = null; // leaving the screen: forget the voucher
+    super.dispose();
+  }
+
+  // The purchase went through (or failed): the voucher is forgotten, so the screen must stop showing it as applied.
+  void _onPending() {
+    if (ApiService.pendingVoucher.value == null && _selected != null && mounted) {
+      setState(() { _selected = null; _summary = null; });
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 450), _refresh);
+  }
+
+  Future<void> _refresh() async {
+    if (widget.price <= 0) { if (mounted) setState(() { _eligible = []; _summary = null; }); return; }
+    final price = widget.price;
+    try {
+      final res = await _api.voucherQuote(service: widget.service, network: widget.network, price: price, voucherId: _selected);
+      if (!mounted || price != widget.price) return;
+      setState(() {
+        _eligible = (res['eligible'] as List?) ?? [];
+        _error = null;
+        if (res['success'] == true && res['summary'] is Map) {
+          _summary = Map<String, dynamic>.from(res['summary']);
+        } else {
+          _summary = null;
+          if (_selected != null) { _error = '${res['message'] ?? 'This reward cannot be used for this purchase.'}'; _selected = null; ApiService.pendingVoucher.value = null; }
+        }
+      });
+    } catch (_) {}
+  }
+
+  void _pick(int? id) {
+    setState(() { _selected = id; _summary = null; _error = null; });
+    ApiService.pendingVoucher.value = id;
+    _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VoucherPicker(eligible: _eligible, selectedId: _summary != null ? _selected : null, onChanged: _pick),
+        if (_error != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
+            child: Text(_error!, style: const TextStyle(color: Color(0xFFB3261E), fontSize: 13)),
+          ),
+        OrderSummaryCard(
+          item: widget.item,
+          price: ((_summary?['price'] ?? widget.price) as num).toDouble(),
+          discount: ((_summary?['discount'] ?? 0) as num).toDouble(),
+          method: _summary?['method'] as String?,
+          toPay: ((_summary?['to_pay'] ?? widget.price) as num).toDouble(),
+        ),
+      ],
     );
   }
 }

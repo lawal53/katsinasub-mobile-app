@@ -123,12 +123,13 @@ class TypeChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    // One single row that scrolls sideways (a long list of types no longer drops onto a second line).
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
       children: [
         for (final it in items)
-          InkWell(
+          Padding(padding: const EdgeInsets.only(right: 10), child: InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: () => onPick(it),
             child: Container(
@@ -140,8 +141,9 @@ class TypeChips extends StatelessWidget {
               ),
               child: Text(it.isEmpty ? it : it[0].toUpperCase() + it.substring(1), style: TextStyle(fontWeight: FontWeight.w700, color: selected == it ? Colors.white : null)),
             ),
-          ),
+          )),
       ],
+      ),
     );
   }
 }
