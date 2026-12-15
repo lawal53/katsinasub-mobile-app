@@ -160,18 +160,23 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
 
     return Scaffold(
       appBar: AppBar(
-        // The three-line menu is gone (everything in it lives in Profile). The app logo takes its place;
-        // tapping it opens My Details, where the customer sees all their details and their account level.
+        // The three-line menu is gone (everything in it lives in Profile). A circle with the customer's first
+        // initial (same as the Profile page) takes its place; tapping it opens My Details, where the customer
+        // sees all their details and their account level.
         automaticallyImplyLeading: false,
         leadingWidth: 60,
         leading: Padding(
           padding: const EdgeInsets.only(left: 12, top: 8, bottom: 8),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            customBorder: const CircleBorder(),
             onTap: () => _openAndRefresh(const MyDetailsScreen()),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset('assets/logo.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.account_circle_outlined, color: cs.primary, size: 32)),
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: cs.primary,
+              child: Text(
+                (('${_user?['full_name'] ?? ''}').trim().isNotEmpty ? ('${_user?['full_name']}').trim()[0].toUpperCase() : '?'),
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ),

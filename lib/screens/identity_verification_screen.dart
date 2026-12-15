@@ -133,7 +133,8 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
     final cs = Theme.of(context).colorScheme;
     final limit2 = (_s['level2_transfer_limit'] as num?)?.toDouble() ?? 500000;
     return Scaffold(
-      appBar: AppBar(title: const Text('Account Level')),
+      backgroundColor: const Color(0xFFF4F7F5),
+      appBar: AppBar(title: const Text('Account Level'), backgroundColor: const Color(0xFFF4F7F5), surfaceTintColor: Colors.transparent),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -143,7 +144,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
                 children: [
                   Container(
                     padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(color: cs.primaryContainer.withOpacity(0.45), borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.black12.withOpacity(0.08))),
                     child: Column(
                       children: [
                         Row(
@@ -173,7 +174,8 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
     final limit = (_s['transfer_limit'] as num?)?.toDouble() ?? 500000;
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: Colors.black12.withOpacity(0.08))),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -193,7 +195,8 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   Widget _emailCard() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: Colors.black12.withOpacity(0.08))),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -220,7 +223,8 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   Widget _bvnForm(ColorScheme cs, double limit2) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: Colors.black12.withOpacity(0.08))),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -228,7 +232,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
           children: [
             const Text('Verify with your BVN', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('Reach Level 2 to unlock Transfer and Airtime to Cash, and a daily transfer limit of ₦${nairaAmount(limit2)}. Enter your BVN and date of birth exactly as they are on your BVN record. Your full BVN is not saved. Dial *565*0# on your registered phone number to see your BVN.', style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
+            Text('Reach Level 2 to unlock Transfer and Airtime to Cash, and a daily transfer limit of ₦${nairaAmount(limit2)}. Enter your BVN and date of birth exactly as they are on your BVN record. Your BVN is kept private and is never shown in full. Dial *565*0# on your registered phone number to see your BVN.', style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
             const SizedBox(height: 14),
             TextField(
               controller: _bvnCtrl,

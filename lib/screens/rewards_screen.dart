@@ -4,6 +4,8 @@ import '../format_utils.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/api_service.dart';
 import 'redeem_reward_screen.dart';
+import 'buy_data_screen.dart';
+import 'buy_airtime_screen.dart';
 import 'program_detail_screen.dart';
 import '../services/live_refresh.dart';
 
@@ -21,6 +23,7 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
 
   final _api = ApiService();
   Map<String, dynamic> _data = {};
+  Map<String, dynamic> _vouchers = {};
   List<dynamic> _programs = [];
   bool _loading = true;
   String _tab = 'active';
@@ -33,9 +36,10 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
 
   Future<void> _load() async {
     try {
-      final r = await Future.wait([_api.rewards(), _api.programs()]);
+      final r = await Future.wait([_api.rewards(), _api.programs(), _api.vouchers().catchError((_) => <String, dynamic>{})]);
       if (!mounted) return;
       setState(() {
+        _vouchers = r[2]['success'] == true ? r[2] : {};
         _data = r[0]['success'] == true ? r[0] : {};
         _programs = r[1]['success'] == true ? (r[1]['programs'] as List<dynamic>? ?? []) : [];
       });
@@ -43,7 +47,33 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
     if (mounted) setState(() => _loading = false);
   }
 
-  List<dynamic> _list(String k) => (_data[k] as List<dynamic>?) ?? [];
+  // Restricted reward vouchers are shown in the same tabs, marked type 'voucher'.
+  List<dynamic> _list(String k) => [
+        ...((_vouchers[k] as List<dynamic>?) ?? []).map((v) => {...Map<String, dynamic>.from(v as Map), 'type': 'voucher'}),
+        ...((_data[k] as List<dynamic>?) ?? []),
+      ];
+
+  /// Opens the purchase page this voucher is meant for, with the voucher already applied.
+  Future<void> _useVoucher(Map r) async {
+    final v = Map<String, dynamic>.from(r);
+    final services = ((v['services'] as List?) ?? []).map((e) => '$e').toList();
+    String? pick = services.length == 1 ? services.first : null;
+    if (pick == null) {
+      pick = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(padding: EdgeInsets.all(16), child: Text('Use this reward for…', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+            if (services.contains('data')) ListTile(leading: const Icon(Icons.wifi), title: const Text('Buy Data'), onTap: () => Navigator.pop(ctx, 'data')),
+            if (services.contains('airtime')) ListTile(leading: const Icon(Icons.phone_android), title: const Text('Buy Airtime'), onTap: () => Navigator.pop(ctx, 'airtime')),
+          ]),
+        ),
+      );
+    }
+    if (pick == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => pick == 'data' ? BuyDataScreen(voucher: v) : BuyAirtimeScreen(voucher: v)));
+    _load();
+  }
 
   /// The share icon at the top: sends the customer's own referral link.
   Future<void> _shareReferral() async {
@@ -57,7 +87,7 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
     }
   }
 
-  IconData _icon(String type) => type == 'data' ? Icons.wifi : (type == 'airtime' ? Icons.phone_android : Icons.payments_outlined);
+  IconData _icon(String type) => type == 'voucher' ? Icons.local_offer_outlined : type == 'data' ? Icons.wifi : (type == 'airtime' ? Icons.phone_android : Icons.payments_outlined);
 
   Future<void> _claim(Map r) async {
     final ok = await showDialog<bool>(
@@ -170,9 +200,11 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
     final cs = Theme.of(context).colorScheme;
     final type = '${r['type']}';
     final isActive = _tab == 'active';
+    final isVoucher = type == 'voucher';
     String sub;
     if (_tab == 'used') {
       sub = 'Used ${fmtDate(r['used_at'])}${(r['used_phone'] ?? '').toString().isNotEmpty ? ' · ${r['used_phone']}' : ''}';
+      if (isVoucher) sub = 'Used ${fmtDate(r['used_at'])}';
     } else if (_tab == 'expired') {
       sub = 'Expired ${fmtDate(r['expires_at'])}';
     } else {
@@ -200,6 +232,10 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
                       Text('${r['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                       const SizedBox(height: 2),
                       Text(sub, style: const TextStyle(fontSize: 12.5)),
+                      if (isVoucher) ...[
+                        const SizedBox(height: 4),
+                        Text('${r['rules']}', style: const TextStyle(fontSize: 11.5, color: Colors.black54, height: 1.35)),
+                      ],
                     ],
                   ),
                 ),
@@ -208,9 +244,9 @@ class _RewardsScreenState extends State<RewardsScreen>  with LiveRefresh {
             if (isActive) ...[
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: () => type == 'cash' ? _claim(r) : _use(r),
+                onPressed: () => isVoucher ? _useVoucher(r) : (type == 'cash' ? _claim(r) : _use(r)),
                 icon: Icon(type == 'cash' ? Icons.account_balance_wallet_outlined : Icons.card_giftcard, size: 18),
-                label: Text(type == 'cash' ? 'Claim to Bonus' : 'Use Reward'),
+                label: Text(type == 'cash' ? 'Claim to Bonus' : (isVoucher ? 'Use Reward' : 'Use Reward')),
               ),
             ],
           ],
