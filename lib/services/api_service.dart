@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
@@ -440,6 +441,23 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
+  // ---- The Guide robot (works without login; explains how the platform works) ----
+  Future<Map<String, dynamic>> guide(String message, String lang) async {
+    final res = await http.post(Uri.parse('$baseUrl/guide.php'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'message': message, 'lang': lang}));
+    return jsonDecode(res.body);
+  }
+
+  // ---- Phone numbers used before (suggestions while typing in Data / Airtime) ----
+  Future<Map<String, dynamic>> phoneHistory() async {
+    final res = await http.get(Uri.parse('$baseUrl/phone-history.php'), headers: await _authHeaders());
+    return jsonDecode(res.body);
+  }
+
+  Future<void> hidePhoneHistory({String? phone, bool all = false}) async {
+    await http.post(Uri.parse('$baseUrl/phone-history.php'), headers: await _authHeaders(),
+        body: jsonEncode(all ? {'action': 'hide_all'} : {'action': 'hide', 'phone': phone}));
+  }
+
   // ---- Restricted reward vouchers (discount on Data / Airtime under the admin's rules) ----
   Future<Map<String, dynamic>> vouchers() async {
     final res = await http.get(Uri.parse('$baseUrl/vouchers.php'), headers: await _authHeaders());
@@ -448,9 +466,9 @@ class ApiService {
 
   /// Order summary BEFORE paying. Without [voucherId] it returns the rewards that work for this purchase.
   /// (Plain http.post on purpose: a quote must not refresh every cached screen the way a purchase does.)
-  Future<Map<String, dynamic>> voucherQuote({required String service, int? planId, String? network, double? amount, int? voucherId}) async {
+  Future<Map<String, dynamic>> voucherQuote({required String service, int? planId, String? network, double? amount, double? price, int? voucherId}) async {
     final res = await http.post(Uri.parse('$baseUrl/vouchers.php'), headers: await _authHeaders(),
-        body: jsonEncode({'service': service, if (planId != null) 'plan_id': planId, if (network != null) 'network': network, if (amount != null) 'amount': amount, if (voucherId != null) 'voucher_id': voucherId}));
+        body: jsonEncode({'service': service, if (planId != null) 'plan_id': planId, if (network != null) 'network': network, if (amount != null) 'amount': amount, if (price != null) 'price': price, if (voucherId != null) 'voucher_id': voucherId}));
     return jsonDecode(res.body);
   }
 
@@ -818,8 +836,22 @@ class ApiService {
   // ---------------------------------------------------------------------
   // Speed: answers that need no provider are kept, shown at once, and refreshed quietly.
   // ---------------------------------------------------------------------
+  /// The reward voucher the customer ticked on a purchase screen (see VoucherSummary). It is sent with the next
+  /// cable / electricity / exam-pin / bulk-SMS / card / NIN / BVN purchase. The SERVER re-checks every rule of the
+  /// voucher, so a wrong or stale value can only cause a refusal, never a discount the admin did not allow.
+  static final ValueNotifier<int?> pendingVoucher = ValueNotifier<int?>(null);
+  static const _voucherEndpoints = ['buy-cable.php', 'buy-electricity.php', 'buy-exam-pin.php', 'buy-bulk-sms.php', 'buy-card.php', 'verify-nin.php', 'verify-bvn.php'];
+
   Future<http.Response> _post(Uri uri, {Map<String, String>? headers, Object? body, Encoding? encoding}) async {
+    final isVoucherPurchase = _voucherEndpoints.any((e) => uri.path.endsWith(e));
+    if (isVoucherPurchase && pendingVoucher.value != null && body is String) {
+      try {
+        final m = jsonDecode(body);
+        if (m is Map && m['voucher_id'] == null) { m['voucher_id'] = pendingVoucher.value; body = jsonEncode(m); }
+      } catch (_) {}
+    }
     final r = await http.post(uri, headers: headers, body: body, encoding: encoding);
+    if (isVoucherPurchase) pendingVoucher.value = null; // a voucher is single use: forget it after every purchase attempt
     // Anything that may have changed because of this request is dropped from the cache.
     // Saved copies are kept (so pages still open instantly) and re-fetched quietly; screens redraw
     // when the new data lands.
