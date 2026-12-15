@@ -279,13 +279,15 @@ class ApiService {
     required String phone,
     required String transactionPin,
     bool confirmedMismatch = false,
-  }) => _guard(() => _rawBuyData(planId: planId, phone: phone, transactionPin: transactionPin, confirmedMismatch: confirmedMismatch));
+    int? voucherId,
+  }) => _guard(() => _rawBuyData(planId: planId, phone: phone, transactionPin: transactionPin, confirmedMismatch: confirmedMismatch, voucherId: voucherId));
 
   Future<Map<String, dynamic>> _rawBuyData({
     required int planId,
     required String phone,
     required String transactionPin,
     bool confirmedMismatch = false,
+    int? voucherId,
   }) async {
     final res = await _post(
       Uri.parse('$baseUrl/buy-data.php'),
@@ -295,6 +297,7 @@ class ApiService {
         'phone': phone,
         'transaction_pin': transactionPin,
         'confirmed_mismatch': confirmedMismatch,
+        if (voucherId != null) 'voucher_id': voucherId,
       }),
     );
     return jsonDecode(res.body);
@@ -306,7 +309,8 @@ class ApiService {
     required double amount,
     required String transactionPin,
     bool confirmedMismatch = false,
-  }) => _guard(() => _rawBuyAirtime(network: network, phone: phone, amount: amount, transactionPin: transactionPin, confirmedMismatch: confirmedMismatch));
+    int? voucherId,
+  }) => _guard(() => _rawBuyAirtime(network: network, phone: phone, amount: amount, transactionPin: transactionPin, confirmedMismatch: confirmedMismatch, voucherId: voucherId));
 
   Future<Map<String, dynamic>> _rawBuyAirtime({
     required String network,
@@ -314,6 +318,7 @@ class ApiService {
     required double amount,
     required String transactionPin,
     bool confirmedMismatch = false,
+    int? voucherId,
   }) async {
     final res = await _post(
       Uri.parse('$baseUrl/buy-airtime.php'),
@@ -324,6 +329,7 @@ class ApiService {
         'amount': amount,
         'transaction_pin': transactionPin,
         'confirmed_mismatch': confirmedMismatch,
+        if (voucherId != null) 'voucher_id': voucherId,
       }),
     );
     return jsonDecode(res.body);
@@ -431,6 +437,20 @@ class ApiService {
   Future<Map<String, dynamic>> _rawBuyExamPin({required String exam, required int quantity, required String phone, required String transactionPin}) async {
     final res = await _post(Uri.parse('$baseUrl/buy-exam-pin.php'), headers: await _authHeaders(),
         body: jsonEncode({'exam': exam, 'quantity': quantity, 'phone': phone, 'transaction_pin': transactionPin}));
+    return jsonDecode(res.body);
+  }
+
+  // ---- Restricted reward vouchers (discount on Data / Airtime under the admin's rules) ----
+  Future<Map<String, dynamic>> vouchers() async {
+    final res = await http.get(Uri.parse('$baseUrl/vouchers.php'), headers: await _authHeaders());
+    return jsonDecode(res.body);
+  }
+
+  /// Order summary BEFORE paying. Without [voucherId] it returns the rewards that work for this purchase.
+  /// (Plain http.post on purpose: a quote must not refresh every cached screen the way a purchase does.)
+  Future<Map<String, dynamic>> voucherQuote({required String service, int? planId, String? network, double? amount, int? voucherId}) async {
+    final res = await http.post(Uri.parse('$baseUrl/vouchers.php'), headers: await _authHeaders(),
+        body: jsonEncode({'service': service, if (planId != null) 'plan_id': planId, if (network != null) 'network': network, if (amount != null) 'amount': amount, if (voucherId != null) 'voucher_id': voucherId}));
     return jsonDecode(res.body);
   }
 
