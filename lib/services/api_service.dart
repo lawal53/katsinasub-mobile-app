@@ -478,9 +478,9 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
-  Future<Map<String, dynamic>> verifyBvnKyc({required String bvn, required String dob, required bool consent}) async {
+  Future<Map<String, dynamic>> verifyBvnKyc({required String bvn, required String dob, required String phone, required bool consent}) async {
     final res = await _post(Uri.parse('$baseUrl/verify-identity.php'), headers: await _authHeaders(),
-        body: jsonEncode({'bvn': bvn, 'dob': dob, 'consent': consent}));
+        body: jsonEncode({'bvn': bvn, 'dob': dob, 'phone': phone, 'consent': consent}));
     return jsonDecode(res.body);
   }
 
