@@ -75,34 +75,37 @@ class ServiceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Same compact size as the service tiles on the Home screen: 3 across (more on tablets), small badge, small text.
     return LayoutBuilder(builder: (context, box) {
-      final w = (box.maxWidth - 14) / 2;
+      final cols = box.maxWidth >= 900 ? 6 : (box.maxWidth >= 600 ? 5 : 3);
+      const gap = 10.0;
+      final w = (box.maxWidth - gap * (cols - 1)) / cols;
       return Wrap(
-        spacing: 14,
-        runSpacing: 14,
+        spacing: gap,
+        runSpacing: gap,
         children: [
           for (final n in names)
             SizedBox(
               width: w,
               child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () => onPick(n),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                   decoration: BoxDecoration(
                     color: selected == n ? const Color(0xFFF1FAF5) : Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: selected == n ? _green : Colors.grey.shade300, width: 2),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: selected == n ? _green : Colors.grey.shade300, width: selected == n ? 2 : 1.2),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ServiceBadge(n),
-                      const SizedBox(height: 10),
+                      ServiceBadge(n, size: 36),
+                      const SizedBox(height: 6),
                       Text(n, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontWeight: FontWeight.w700, color: selected == n ? Colors.green.shade900 : null)),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: selected == n ? Colors.green.shade900 : null)),
                       if (subtitles[n] != null)
-                        Text(subtitles[n]!, style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                        Text(subtitles[n]!, style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
                     ],
                   ),
                 ),
