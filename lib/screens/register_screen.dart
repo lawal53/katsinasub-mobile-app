@@ -1,3 +1,4 @@
+import 'guide_chat_screen.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../services/pin_guard.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -126,6 +127,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: const GuideFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       appBar: AppBar(title: const Text('Create Account')),
       body: SafeArea(
         child: ListView(

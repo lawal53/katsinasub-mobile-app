@@ -1,3 +1,4 @@
+import 'guide_chat_screen.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import '../services/api_service.dart';
@@ -47,6 +48,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: const GuideFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       appBar: AppBar(title: const Text('Forgot Password')),
       body: Padding(
         padding: const EdgeInsets.all(24),

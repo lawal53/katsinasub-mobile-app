@@ -1,3 +1,4 @@
+import 'guide_chat_screen.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import 'login_screen.dart';
@@ -86,6 +87,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: const GuideFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       backgroundColor: navy,
       body: Container(
         decoration: const BoxDecoration(

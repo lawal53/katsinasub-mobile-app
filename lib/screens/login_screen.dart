@@ -1,3 +1,4 @@
+import 'guide_chat_screen.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart' hide Text;
@@ -104,6 +105,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: const GuideFab(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),

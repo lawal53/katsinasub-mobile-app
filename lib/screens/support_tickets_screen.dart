@@ -58,6 +58,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
           _tickets = (r['tickets'] as List?) ?? [];
           _categories = (r['categories'] as List?) ?? [];
           _contact = Map<String, dynamic>.from((r['contact'] as Map?) ?? {});
+          _social = (r['social'] as List?) ?? [];
           _failed = false;
         } else {
           _failed = true;
@@ -70,6 +71,38 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
   }
 
   String _c(String k) => ('${_contact[k] ?? ''}').trim();
+
+  List<dynamic> _social = [];
+
+  Widget _socialTile(String key, String label, String url) {
+    const colors = {'facebook': Color(0xFF1877F2), 'instagram': Color(0xFFE1306C), 'tiktok': Colors.white, 'x': Colors.white};
+    const icons = {'facebook': Icons.facebook, 'instagram': Icons.camera_alt_outlined, 'tiktok': Icons.music_note_rounded};
+    final c = colors[key] ?? Colors.white;
+    final on = url.isNotEmpty;
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: on ? () => _open(url) : () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This link will be added soon.'))),
+      child: Opacity(
+        opacity: on ? 1 : 0.45,
+        child: SizedBox(
+        width: 70,
+        child: Column(
+          children: [
+            Container(
+              width: 58, height: 58,
+              decoration: BoxDecoration(color: c.withOpacity(0.16), borderRadius: BorderRadius.circular(18)),
+              child: key == 'x'
+                  ? const Center(child: Text('X', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)))
+                  : Icon(icons[key] ?? Icons.link, color: c, size: 28),
+            ),
+            const SizedBox(height: 7),
+            Text(label, style: const TextStyle(color: Color(0xFF9AA0AA), fontWeight: FontWeight.w700, fontSize: 12.5)),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
 
   Future<void> _open(String url) async {
     try { await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication); } catch (_) {}
@@ -227,6 +260,32 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       ],
                     ),
                   ),
+                  if (_social.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+                      decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(22)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Container(width: 5, height: 20, decoration: BoxDecoration(color: const Color(0xFFF5B82E), borderRadius: BorderRadius.circular(3))),
+                            const SizedBox(width: 10),
+                            const Text('JOIN & FOLLOW US', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 2, fontSize: 14)),
+                          ]),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+                            decoration: BoxDecoration(border: Border.all(color: const Color(0xFF2B2B2E)), borderRadius: BorderRadius.circular(18)),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [for (final s in _social) _socialTile('${s['key']}', '${s['label']}', '${s['url']}')],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

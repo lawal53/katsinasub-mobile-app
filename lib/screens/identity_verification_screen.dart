@@ -18,6 +18,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   final _api = ApiService();
   final _bvnCtrl = TextEditingController();
   final _dobCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   DateTime? _dob;
   bool _consent = false;
   bool _loading = true;
@@ -33,6 +34,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
     final cached = _api.peekMe();
     if (cached != null && cached['user'] is Map) {
       _s = Map<String, dynamic>.from(cached['user']);
+      _phoneCtrl.text = '${_s['phone'] ?? ''}';
       _loading = false;
     }
     _load();
@@ -42,6 +44,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   void dispose() {
     _bvnCtrl.dispose();
     _dobCtrl.dispose();
+    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -80,11 +83,13 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
     final bvn = _bvnCtrl.text.trim();
     if (bvn.length != 11) { setState(() => _error = 'Enter your 11-digit BVN.'); return; }
     if (_dob == null) { setState(() => _error = 'Choose your date of birth.'); return; }
+    final phone = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (phone.length < 11) { setState(() => _error = 'Enter the phone number registered with your BVN (11 digits).'); return; }
     if (!_consent) { setState(() => _error = 'Please tick the box to allow us to check your BVN.'); return; }
     setState(() { _busy = true; _error = null; });
     Map<String, dynamic> res;
     try {
-      res = await _api.verifyBvnKyc(bvn: bvn, dob: _fmtDob(_dob!), consent: _consent);
+      res = await _api.verifyBvnKyc(bvn: bvn, dob: _fmtDob(_dob!), phone: phone, consent: _consent);
     } catch (_) {
       res = {'success': false, 'message': 'Could not reach the server. Please check your connection.'};
     }
@@ -232,7 +237,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
           children: [
             const Text('Verify with your BVN', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text('Reach Level 2 to unlock Transfer and Airtime to Cash, and a daily transfer limit of ₦${nairaAmount(limit2)}. Enter your BVN and date of birth exactly as they are on your BVN record. Your BVN is kept private and is never shown in full. Dial *565*0# on your registered phone number to see your BVN.', style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
+            Text('Reach Level 2 to unlock Transfer and Airtime to Cash, and a daily transfer limit of ₦${nairaAmount(limit2)}. Enter your BVN, your date of birth and the phone number registered with your BVN, exactly as they are on your BVN record. Your BVN is kept private and is never shown in full. Dial *565*0# on your registered phone number to see your BVN.', style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
             const SizedBox(height: 14),
             TextField(
               controller: _bvnCtrl,
@@ -247,6 +252,14 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
               readOnly: true,
               onTap: _pickDob,
               decoration: const InputDecoration(labelText: 'Date of birth', hintText: 'Tap to choose', border: OutlineInputBorder(), suffixIcon: Icon(Icons.calendar_today_outlined)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              maxLength: 14,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+]'))],
+              decoration: const InputDecoration(labelText: 'Phone number registered with your BVN', hintText: '08012345678', border: OutlineInputBorder(), counterText: ''),
             ),
             const SizedBox(height: 8),
             CheckboxListTile(
