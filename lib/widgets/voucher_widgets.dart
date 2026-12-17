@@ -57,7 +57,11 @@ class OrderSummaryCard extends StatelessWidget {
   final double discount;
   final String? method;
   final double toPay;
-  const OrderSummaryCard({super.key, required this.item, required this.price, this.discount = 0, this.method, required this.toPay});
+  /// Optional wording / extra lines for screens that are not purchases (Transfer, Airtime to Cash, Bonus transfer, Fund wallet).
+  final String priceLabel;
+  final String? payLabel;
+  final List<List<String>> extra;
+  const OrderSummaryCard({super.key, required this.item, required this.price, this.discount = 0, this.method, required this.toPay, this.priceLabel = 'Price', this.payLabel, this.extra = const []});
 
   Widget _row(String l, String v, {bool bold = false, Color? color, double size = 14}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -82,13 +86,14 @@ class OrderSummaryCard extends StatelessWidget {
           Row(children: [Icon(Icons.receipt_long_outlined, size: 18, color: cs.primary), const SizedBox(width: 8), const Text('Order summary', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))]),
           const SizedBox(height: 8),
           _row('Item', item),
-          _row('Price', '₦${nairaAmount(price)}'),
+          _row(priceLabel, '₦${nairaAmount(price)}'),
+          for (final e in extra) _row(e[0], e[1]),
           if (discount > 0) ...[
             _row('Reward discount', '-₦${nairaAmount(discount)}', color: Colors.green.shade700),
             if (method != null) _row('Discount method', method!),
           ],
           const Divider(height: 18),
-          _row(discount > 0 ? 'You pay' : 'Amount to be deducted', '₦${nairaAmount(toPay)}', bold: true, size: 16, color: cs.primary),
+          _row(payLabel ?? (discount > 0 ? 'You pay' : 'Amount to be deducted'), '₦${nairaAmount(toPay)}', bold: true, size: 16, color: cs.primary),
         ],
       ),
     );

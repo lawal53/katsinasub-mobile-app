@@ -45,7 +45,14 @@ class _PhoneSuggestionsState extends State<PhoneSuggestions> {
   List<Map<String, dynamic>> get _matches {
     final typed = _digits(widget.controller.text);
     if (typed.isEmpty || typed.length >= 11 || _picked) return [];
-    return _all.where((n) => '${n['phone']}'.contains(typed)).take(6).toList();
+    final hits = _all.where((n) => '${n['phone']}'.contains(typed)).toList();
+    // numbers that START with what was typed first, then the ones that only contain it (newest first inside each group)
+    hits.sort((a, b) {
+      final as = '${a['phone']}'.startsWith(typed) ? 0 : 1;
+      final bs = '${b['phone']}'.startsWith(typed) ? 0 : 1;
+      return as.compareTo(bs);
+    });
+    return hits.take(6).toList();
   }
 
   String _fmt(String p) => p.length == 11 ? '${p.substring(0, 3)} ${p.substring(3, 7)} ${p.substring(7)}' : p;
