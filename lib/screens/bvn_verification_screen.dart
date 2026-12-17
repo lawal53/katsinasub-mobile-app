@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import '../currency.dart';
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../services/identity_pdf_actions.dart';
 import '../widgets/pin_field.dart';
@@ -137,17 +138,7 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
                 const SizedBox(height: 12),
                 PinField(controller: _pinCtrl),
                 const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: const Color(0xFFE3F7EC), borderRadius: BorderRadius.circular(12)),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Amount to be deducted'),
-                      Text('₦${nairaAmount(_price)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                    ],
-                  ),
-                ),
+                VoucherSummary(service: 'bvn', price: _price, item: 'BVN verification'),
                 const SizedBox(height: 8),
                 CheckboxListTile(
                   value: _consent,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
@@ -160,6 +161,13 @@ class _BuyCableScreenState extends State<BuyCableScreen> {
             PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number'), hintText: tr('08012345678')),
             const SizedBox(height: 12),
             PinField(controller: _pinCtrl),
+            const SizedBox(height: 16),
+            VoucherSummary(
+              service: 'cable',
+              network: '${_verification!['provider']}',
+              price: ((_verification!['price'] as num?) ?? 0).toDouble(),
+              item: '${_verification!['provider']} ${_verification!['package_name']}',
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _busy ? null : _pay,

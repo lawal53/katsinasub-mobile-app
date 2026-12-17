@@ -196,11 +196,12 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
               IconButton(icon: const Icon(Icons.notifications_outlined), onPressed: () => _openAndRefresh(const NotificationsScreen())),
               if (unread > 0)
                 Positioned(
-                  right: 8, top: 8,
+                  right: 2, top: 4,
                   child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                    child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 9)),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    constraints: const BoxConstraints(minWidth: 18),
+                    decoration: BoxDecoration(color: const Color(0xFFFF4D4F), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white, width: 1.5)),
+                    child: Text(unread > 99 ? '99+' : '$unread', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
                   ),
                 ),
             ],

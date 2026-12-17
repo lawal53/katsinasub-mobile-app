@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
@@ -95,15 +96,11 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
             const SizedBox(height: 12),
             PinField(controller: _pinCtrl),
             const SizedBox(height: 16),
-            Card(
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [const Text('Total'), Text('₦${nairaAmount(_total)}', style: const TextStyle(fontWeight: FontWeight.bold))],
-                ),
-              ),
+            VoucherSummary(
+              service: 'card',
+              network: _selectedPlan == null ? null : '${_selectedPlan!['network']}',
+              price: _total,
+              item: _selectedPlan == null ? 'Card' : '${_selectedPlan!['network']} ${_selectedPlan!['denomination']} x${int.tryParse(_qtyCtrl.text) ?? 1}',
             ),
             const SizedBox(height: 16),
             FilledButton(

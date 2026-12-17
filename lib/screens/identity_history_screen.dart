@@ -39,7 +39,7 @@ class _IdentityHistoryScreenState extends State<IdentityHistoryScreen> {
                     return ListTile(
                       leading: Icon(ok ? Icons.check_circle : Icons.error, color: ok ? Colors.green : Colors.red),
                       title: Text('${h['type'].toString().toUpperCase()} — ${h['input_number']}'),
-                      subtitle: Text('${h['full_name'] ?? '-'} • ₦${nairaAmount(h['amount'])} • ${h['created_at']}'),
+                      subtitle: Text(h['purged'] == true ? 'Returned details & slip deleted for privacy • ₦${nairaAmount(h['amount'])} • ${h['created_at']}' : '${h['full_name'] ?? '-'} • ₦${nairaAmount(h['amount'])} • ${h['created_at']}'),
                       // tapping a verification opens its receipt (which has the Download PDF button)
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(reference: '${h['reference']}'))),
                       trailing: ok

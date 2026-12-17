@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../widgets/phone_field.dart';
 import '../widgets/beneficiary_picker.dart';
 import '../widgets/voucher_widgets.dart';
+import '../widgets/phone_suggestions.dart';
 import 'dart:async';
 
 class BuyAirtimeScreen extends StatefulWidget {
@@ -198,6 +199,7 @@ class _BuyAirtimeScreenState extends State<BuyAirtimeScreen> {
           if (_selectedNetwork != null) ...[
           const SizedBox(height: 22),
           PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number'), hintText: tr('08012345678')),
+          PhoneSuggestions(controller: _phoneCtrl),
           BeneficiaryPicker(type: 'phone', controller: _phoneCtrl, saveFlag: _saveBen, nameCtrl: _benName),
           const SizedBox(height: 12),
           TextField(

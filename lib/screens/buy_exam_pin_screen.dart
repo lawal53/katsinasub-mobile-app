@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
@@ -101,16 +102,7 @@ class _BuyExamPinScreenState extends State<BuyExamPinScreen> {
           const SizedBox(height: 12),
           PinField(controller: _pinCtrl),
           const SizedBox(height: 16),
-          Card(
-            color: Theme.of(context).colorScheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [const Text('Amount to be deducted'), Text('₦${nairaAmount(_total)}', style: const TextStyle(fontWeight: FontWeight.bold))],
-              ),
-            ),
-          ),
+          VoucherSummary(service: 'exam_pin', network: _selectedExam, price: _total, item: '$_selectedExam pin x${int.tryParse(_qtyCtrl.text) ?? 1}'),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy || _selectedExam == null ? null : _submit,

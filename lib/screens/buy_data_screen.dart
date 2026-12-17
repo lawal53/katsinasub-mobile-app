@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../widgets/phone_field.dart';
 import '../widgets/beneficiary_picker.dart';
 import '../widgets/voucher_widgets.dart';
+import '../widgets/phone_suggestions.dart';
 
 /// Buy Data — step by step, same as the website: pick a network, then a
 /// plan type (SME, Gifting, ...), then a plan, and only then the phone
@@ -235,6 +236,7 @@ class _BuyDataScreenState extends State<BuyDataScreen> {
                     if (_plan != null) ...[
                       const SizedBox(height: 14),
                       PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number'), hintText: tr('08012345678')),
+          PhoneSuggestions(controller: _phoneCtrl),
                       BeneficiaryPicker(type: 'phone', controller: _phoneCtrl, saveFlag: _saveBen, nameCtrl: _benName),
                       const SizedBox(height: 12),
                       PinField(controller: _pinCtrl),

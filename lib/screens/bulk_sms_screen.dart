@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
@@ -109,17 +110,7 @@ class _BulkSmsScreenState extends State<BulkSmsScreen> {
           const SizedBox(height: 12),
           // Same live "Amount to be deducted" summary the website shows,
           // updating as the customer types recipients/message.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: const Color(0xFFE4F5E9), borderRadius: BorderRadius.circular(10)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Amount to be deducted'),
-                Text('₦${nairaAmount(_amount)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
+          VoucherSummary(service: 'bulk_sms', price: _amount, item: 'Bulk SMS to $_recipientCount number(s)'),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _submit,

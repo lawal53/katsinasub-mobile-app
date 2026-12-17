@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
@@ -182,6 +183,13 @@ class _BuyElectricityScreenState extends State<BuyElectricityScreen> {
             PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number'), hintText: tr('08012345678')),
             const SizedBox(height: 12),
             PinField(controller: _pinCtrl),
+            const SizedBox(height: 16),
+            VoucherSummary(
+              service: 'electricity',
+              network: '${_verification?['disco'] ?? _selectedDisco}',
+              price: parseAmount(_amountCtrl.text) > 0 ? parseAmount(_amountCtrl.text) + _chargeFor(parseAmount(_amountCtrl.text)) : 0,
+              item: 'Electricity ${_verification?['disco'] ?? _selectedDisco}',
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _busy ? null : _pay,

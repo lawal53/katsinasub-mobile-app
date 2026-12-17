@@ -139,6 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen>  with LiveRefresh {
             _item(Icons.description_outlined, 'Terms and Conditions', () => _open(const CheckoutWebViewScreen(url: 'https://katsinasub.com/terms-and-conditions.php', title: 'Terms and Conditions', lockHosts: ['katsinasub.com', 'www.katsinasub.com']))),
             const Divider(),
             _item(Icons.logout, 'Logout', _logout, color: Colors.red),
+            const Padding(padding: EdgeInsets.only(top: 14, bottom: 6), child: Center(child: Text('Build R11 · 17 Dec 2026', style: TextStyle(fontSize: 11.5, color: Colors.black38)))),
           ],
         ),
       ),
