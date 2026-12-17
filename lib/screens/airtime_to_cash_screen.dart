@@ -203,7 +203,6 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
               priceLabel: 'Airtime you send',
               price: parseAmount(_amountCtrl.text),
               extra: [
-                ['Send to', _destination],
                 if (_discountPercent > 0) ['Conversion deduction', '${_discountPercent.toStringAsFixed(_discountPercent % 1 == 0 ? 0 : 1)}%'],
               ],
               payLabel: "You'll receive in wallet",
