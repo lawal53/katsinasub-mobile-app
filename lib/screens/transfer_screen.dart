@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/beneficiary_picker.dart';
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
@@ -49,6 +50,7 @@ class _TransferScreenState extends State<TransferScreen> {
   @override
   void initState() {
     super.initState();
+    _amountCtrl.addListener(() { if (mounted) setState(() {}); });
     _load();
     _identifierCtrl.addListener(_onIdentifierChanged);
   }
@@ -457,6 +459,16 @@ class _TransferScreenState extends State<TransferScreen> {
           ],
         ),
         PinField(controller: _pinCtrl),
+        if (parseAmount(_amountCtrl.text) > 0) ...[
+          const SizedBox(height: 12),
+          OrderSummaryCard(
+            item: 'Transfer to ${_recipientPreview ?? 'KATSINASUB user'}',
+            priceLabel: 'Amount to send',
+            price: parseAmount(_amountCtrl.text),
+            toPay: parseAmount(_amountCtrl.text),
+          ),
+          const SizedBox(height: 12),
+        ],
         Row(
           children: [
             ValueListenableBuilder<bool>(

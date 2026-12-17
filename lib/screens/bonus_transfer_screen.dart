@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../services/api_service.dart';
@@ -20,6 +21,7 @@ class _BonusTransferScreenState extends State<BonusTransferScreen> {
   @override
   void initState() {
     super.initState();
+    _amountCtrl.addListener(() { if (mounted) setState(() {}); });
     _load();
   }
 
@@ -86,6 +88,16 @@ class _BonusTransferScreenState extends State<BonusTransferScreen> {
               decoration: InputDecoration(labelText: tr('Amount'), border: OutlineInputBorder()),
             ),
             const SizedBox(height: 16),
+            if (parseAmount(_amountCtrl.text) > 0) ...[
+              OrderSummaryCard(
+                item: 'Bonus to Wallet',
+                priceLabel: 'Amount moved from bonus',
+                price: parseAmount(_amountCtrl.text),
+                payLabel: 'Your wallet receives',
+                toPay: parseAmount(_amountCtrl.text),
+              ),
+              const SizedBox(height: 16),
+            ],
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy ? const CircularProgressIndicator() : const Text('Transfer to Wallet'),

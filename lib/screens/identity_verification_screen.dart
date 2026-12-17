@@ -24,6 +24,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  String? _pendingMsg;
   Map<String, dynamic> _s = {};
 
   int get _level => (_s['kyc_level'] as num?)?.toInt() ?? 0;
@@ -109,6 +110,9 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
         ),
       );
+    } else if (res['pending'] == true) {
+      // A wrong BVN gets ONE answer; the request now waits for the admin and cannot be sent again.
+      setState(() { _pendingMsg = '${res['message'] ?? ''}'; _s = {..._s, 'kyc_pending': true}; });
     } else {
       setState(() => _error = '${res['message'] ?? 'Verification failed. Please try again.'}');
     }
@@ -167,7 +171,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
                     child: Text('Your level never stops you from using Data, Airtime, Cable, Electricity and our other services. Only Transfer and Airtime to Cash need Level 2.', style: TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
                   ),
                   const SizedBox(height: 14),
-                  if (_level >= 2) _doneCard(cs) else if (_level == 0) _emailCard() else _bvnForm(cs, limit2),
+                  if (_level >= 2) _doneCard(cs) else if (_level == 0) _emailCard() else if (_s['kyc_pending'] == true) _pendingCard() else _bvnForm(cs, limit2),
                 ],
               ),
             ),
@@ -191,6 +195,25 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
             if (masked.isNotEmpty) Text('BVN: $masked'),
             const SizedBox(height: 4),
             Text('Daily transfer limit: ₦${nairaAmount(limit)}'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pendingCard() {
+    return Card(
+      elevation: 0,
+      color: const Color(0xFFFFF7E6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: Color(0xFFF5B82E))),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(children: [Icon(Icons.hourglass_top, color: Color(0xFFD97706)), SizedBox(width: 8), Expanded(child: Text('Your BVN request is pending review', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))]),
+            const SizedBox(height: 10),
+            Text(_pendingMsg ?? 'Your request is now PENDING review. Our team will check it and you will be notified. Please do not submit again - you cannot send another request until it has been reviewed.', style: const TextStyle(fontSize: 13.5, height: 1.5)),
           ],
         ),
       ),

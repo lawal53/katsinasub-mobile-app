@@ -69,10 +69,22 @@ class _ProfileScreenState extends State<ProfileScreen>  with LiveRefresh {
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (r) => false);
   }
 
-  Widget _item(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
+  Widget _item(IconData icon, String label, VoidCallback onTap, {Color? color, int badge = 0}) => ListTile(
         leading: Icon(icon, color: color),
         title: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (badge > 0)
+              Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: const Color(0xFFFF4D4F), borderRadius: BorderRadius.circular(10)),
+                child: Text(badge > 99 ? '99+' : '$badge', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+              ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
         onTap: onTap,
       );
 
@@ -112,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen>  with LiveRefresh {
             _item(Icons.settings_outlined, 'Account Settings', () => _open(const AccountSettingsScreen())),
             _item(Icons.share_outlined, 'Referral', () => _open(const ReferralScreen())),
             _item(Icons.card_giftcard, 'Bonus Transfer', () => _open(const BonusTransferScreen())),
-            _item(Icons.notifications_outlined, 'Notifications', () => _open(const NotificationsScreen())),
+            _item(Icons.notifications_outlined, 'Notifications', () => _open(const NotificationsScreen()), badge: ((_user?['unread_notifications'] ?? 0) as num).toInt()),
             _item(Icons.language, 'Language', () async { await showLanguagePicker(context); if (mounted) setState(() {}); }),
             ValueListenableBuilder<ThemeMode>(
               valueListenable: AppTheme.notifier,

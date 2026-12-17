@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/attachment_viewer.dart';
 import '../services/api_service.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -137,7 +138,7 @@ class _ChatScreenState extends State<ChatScreen> {
               )
             else
               InkWell(
-                onTap: () => launchUrl(Uri.parse(attachmentUrl), mode: LaunchMode.externalApplication),
+                onTap: () => openAttachment(context, attachmentUrl, name: attachmentName, image: false),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(color: (isUser ? Colors.white : Colors.black).withOpacity(.12), borderRadius: BorderRadius.circular(12)),

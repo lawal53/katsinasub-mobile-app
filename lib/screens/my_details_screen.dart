@@ -198,7 +198,7 @@ class _MyDetailsScreenState extends State<MyDetailsScreen> {
                   ]),
                   _section('Verification', [
                     _row(Icons.mark_email_read_outlined, 'Email', emailOk ? 'Verified' : 'Not verified', trailing: _tick(emailOk)),
-                    _row(Icons.badge_outlined, 'BVN', bvnOk ? '${_user['bvn_masked'] ?? 'Verified'}' : 'Not verified', trailing: _tick(bvnOk)),
+                    _row(Icons.badge_outlined, 'BVN', bvnOk ? '${_user['bvn_masked'] ?? 'Verified'}' : (_user['kyc_pending'] == true ? 'Pending review' : 'Not verified'), trailing: _tick(bvnOk)),
                   ]),
                   const Padding(
                     padding: EdgeInsets.all(14),

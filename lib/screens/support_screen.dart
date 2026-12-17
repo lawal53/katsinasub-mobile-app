@@ -6,6 +6,7 @@ import 'chat_screen.dart';
 import 'support_tickets_screen.dart';
 import 'checkout_webview_screen.dart';
 import '../services/live_refresh.dart';
+import '../widgets/social_follow.dart';
 
 /// Support: every option is a big button. Used as the "Support" tab and
 /// as a normal page when opened from the menu.
@@ -105,6 +106,7 @@ class _SupportScreenState extends State<SupportScreen>  with LiveRefresh {
                   if (phone.isNotEmpty) _big(Icons.call_outlined, const Color(0xFF1E6FD9), 'Call Us', phone, () => launchUrl(Uri.parse('tel:$phone'))),
                   if (email.isNotEmpty) _big(Icons.email_outlined, const Color(0xFF8E5BD0), 'Email Support', email, () => launchUrl(Uri.parse('mailto:$email'))),
                   _big(Icons.language, const Color(0xFF0F7B5F), 'VISIT OUR WEBSITE', 'katsinasub.com', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CheckoutWebViewScreen(url: 'https://katsinasub.com', title: 'KATSINASUB', lockHosts: ['katsinasub.com', 'www.katsinasub.com'])))),
+                  SocialFollowCard(social: (_info['social'] as List?) ?? const []),
                 ],
               ),
             ),

@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/attachment_viewer.dart';
+import '../widgets/social_follow.dart';
 import '../l10n.dart';
 import '../services/api_service.dart';
 
@@ -518,7 +520,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             if (url != null && url.isNotEmpty) ...[
               if (text.isNotEmpty) const SizedBox(height: 8),
               GestureDetector(
-                onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                onTap: () => openAttachment(context, url, name: '${attachment?['name'] ?? ''}', image: isImage),
                 child: isImage
                     ? ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 180, height: 180, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)))
                     : Container(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../services/api_service.dart';
@@ -195,6 +196,20 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
             ),
           const SizedBox(height: 12),
           PhoneField(controller: _senderPhoneCtrl, labelText: tr("Number You'll Send From"), hintText: '08012345678'),
+          if (_network != null && parseAmount(_amountCtrl.text) > 0) ...[
+            const SizedBox(height: 14),
+            OrderSummaryCard(
+              item: '$_network Airtime to Cash',
+              priceLabel: 'Airtime you send',
+              price: parseAmount(_amountCtrl.text),
+              extra: [
+                ['Send to', _destination],
+                if (_discountPercent > 0) ['Conversion deduction', '${_discountPercent.toStringAsFixed(_discountPercent % 1 == 0 ? 0 : 1)}%'],
+              ],
+              payLabel: "You'll receive in wallet",
+              toPay: _payout,
+            ),
+          ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy || _network == null || _kycRequired != null ? null : _submit,
