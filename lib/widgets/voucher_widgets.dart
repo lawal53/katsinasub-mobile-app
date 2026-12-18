@@ -61,7 +61,9 @@ class OrderSummaryCard extends StatelessWidget {
   final String priceLabel;
   final String? payLabel;
   final List<List<String>> extra;
-  const OrderSummaryCard({super.key, required this.item, required this.price, this.discount = 0, this.method, required this.toPay, this.priceLabel = 'Price', this.payLabel, this.extra = const []});
+  /// Lines shown BEFORE the price (e.g. card value and the network discount on a recharge card).
+  final List<List<String>> before;
+  const OrderSummaryCard({super.key, required this.item, required this.price, this.discount = 0, this.method, required this.toPay, this.priceLabel = 'Price', this.payLabel, this.extra = const [], this.before = const []});
 
   Widget _row(String l, String v, {bool bold = false, Color? color, double size = 14}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -86,6 +88,7 @@ class OrderSummaryCard extends StatelessWidget {
           Row(children: [Icon(Icons.receipt_long_outlined, size: 18, color: cs.primary), const SizedBox(width: 8), const Text('Order summary', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))]),
           const SizedBox(height: 8),
           _row('Item', item),
+          for (final b in before) _row(b[0], b[1], color: b[0].startsWith('Network discount') ? Colors.green.shade700 : null),
           _row(priceLabel, '₦${nairaAmount(price)}'),
           for (final e in extra) _row(e[0], e[1]),
           if (discount > 0) ...[
@@ -109,7 +112,8 @@ class VoucherSummary extends StatefulWidget {
   final String? network;
   final double price;
   final String item;
-  const VoucherSummary({super.key, required this.service, this.network, required this.price, required this.item});
+  final List<List<String>> before;
+  const VoucherSummary({super.key, required this.service, this.network, required this.price, required this.item, this.before = const []});
   @override
   State<VoucherSummary> createState() => _VoucherSummaryState();
 }
@@ -196,6 +200,7 @@ class _VoucherSummaryState extends State<VoucherSummary> {
           ),
         OrderSummaryCard(
           item: widget.item,
+          before: widget.before,
           price: ((_summary?['price'] ?? widget.price) as num).toDouble(),
           discount: ((_summary?['discount'] ?? 0) as num).toDouble(),
           method: _summary?['method'] as String?,
