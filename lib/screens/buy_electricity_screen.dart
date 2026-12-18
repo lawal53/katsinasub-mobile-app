@@ -180,8 +180,7 @@ class _BuyElectricityScreenState extends State<BuyElectricityScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number'), hintText: tr('08012345678')),
-            const SizedBox(height: 12),
+
             PinField(controller: _pinCtrl),
             const SizedBox(height: 16),
             VoucherSummary(

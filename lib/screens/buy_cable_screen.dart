@@ -158,8 +158,7 @@ class _BuyCableScreenState extends State<BuyCableScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            PhoneField(controller: _phoneCtrl, labelText: tr('Phone Number'), hintText: tr('08012345678')),
-            const SizedBox(height: 12),
+
             PinField(controller: _pinCtrl),
             const SizedBox(height: 16),
             VoucherSummary(

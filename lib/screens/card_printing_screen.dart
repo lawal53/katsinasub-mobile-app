@@ -3,6 +3,7 @@ import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
 import '../currency.dart';
 import '../widgets/pin_field.dart';
+import '../widgets/service_picker.dart';
 import '../purchase_result.dart';
 import '../services/api_service.dart';
 
@@ -21,6 +22,7 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
 
   List<dynamic> _plans = [];
   Map<String, dynamic>? _selectedPlan;
+  String? _network;
   bool _loading = true;
   bool _busy = false;
 
@@ -35,6 +37,11 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
     setState(() {
       _plans = res['success'] == true ? res['card_plans'] : [];
       _selectedPlan = _plans.isNotEmpty ? _plans.first : null;
+      if (widget.cardType == 'recharge' && _plans.isNotEmpty) {
+        _network = '${_plans.first['network']}';
+        final firstInStock = _plans.firstWhere((p) => p['network'] == _network && ((p['in_stock'] ?? 1) as num) > 0, orElse: () => _plans.first);
+        _selectedPlan = Map<String, dynamic>.from(firstInStock);
+      }
       _loading = false;
     });
   }
@@ -63,10 +70,110 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
     await showPurchaseResult(context, shown);
   }
 
+  // ---------- Recharge cards from OUR stock: network -> one of the fixed amounts, with the network's discount ----------
+  List<String> get _networks {
+    final seen = <String>[];
+    for (final p in _plans) { final n = '${p['network']}'; if (!seen.contains(n)) seen.add(n); }
+    return seen;
+  }
+
+  List<dynamic> get _netPlans {
+    final l = _plans.where((p) => '${p['network']}' == _network).toList();
+    l.sort((a, b) => ((a['face_amount'] ?? a['price']) as num).compareTo((b['face_amount'] ?? b['price']) as num));
+    return l;
+  }
+
+  Widget _buildRecharge(String title) {
+    final cs = Theme.of(context).colorScheme;
+    final qty = int.tryParse(_qtyCtrl.text) ?? 1;
+    final plan = _selectedPlan;
+    final inStock = plan == null ? 0 : ((plan['in_stock'] ?? 0) as num).toInt();
+    final disc = plan == null ? 0.0 : ((plan['discount_percent'] ?? 0) as num).toDouble();
+    final faceTotal = plan == null ? 0.0 : ((plan['face_amount'] ?? 0) as num).toDouble() * qty;
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (_plans.isEmpty)
+            const Text('Recharge cards are not available right now. Please check again later.')
+          else ...[
+            const StepLabel('Select Network'),
+            ServiceGrid(
+              names: _networks,
+              selected: _network,
+              onPick: (n) => setState(() {
+                _network = n;
+                final l = _netPlans;
+                final ok = l.firstWhere((p) => ((p['in_stock'] ?? 0) as num) > 0, orElse: () => l.first);
+                _selectedPlan = Map<String, dynamic>.from(ok);
+              }),
+            ),
+            const SizedBox(height: 18),
+            const StepLabel('Select Amount'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final p in _netPlans)
+                  ChoiceChip(
+                    selected: plan != null && plan['id'] == p['id'],
+                    onSelected: ((p['in_stock'] ?? 0) as num) > 0 ? (_) => setState(() => _selectedPlan = Map<String, dynamic>.from(p)) : null,
+                    label: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('₦${nairaAmount(p['face_amount'] ?? p['price'])}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                          Text(((p['in_stock'] ?? 0) as num) > 0 ? 'You pay ₦${nairaAmount(p['price'])}' : 'Out of stock', style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (disc > 0) ...[
+              const SizedBox(height: 10),
+              Text('${disc % 1 == 0 ? disc.toStringAsFixed(0) : disc.toStringAsFixed(2)}% discount on every ${_network ?? ''} card', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.w700)),
+            ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _qtyCtrl,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: tr('Quantity (how many cards)'), helperText: inStock > 0 ? '$inStock in stock' : null, border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            PinField(controller: _pinCtrl),
+            const SizedBox(height: 16),
+            VoucherSummary(
+              service: 'card',
+              network: _network,
+              price: _total,
+              item: plan == null ? 'Recharge card' : '${plan['network']} ₦${nairaAmount(plan['face_amount'] ?? plan['price'])} x$qty',
+              before: plan == null || faceTotal <= 0 ? const [] : [
+                ['Card value', '₦${nairaAmount(faceTotal)}'],
+                if (disc > 0) ['Network discount (${disc % 1 == 0 ? disc.toStringAsFixed(0) : disc.toStringAsFixed(2)}%)', '-₦${nairaAmount(faceTotal - _total)}'],
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: (_busy || plan == null || inStock <= 0 || qty < 1 || qty > inStock) ? null : _submit,
+              child: _busy ? const CircularProgressIndicator() : const Text('Buy Recharge Card(s)'),
+            ),
+            if (plan != null && qty > inStock && inStock > 0)
+              Padding(padding: const EdgeInsets.only(top: 8), child: Text('Only $inStock card(s) left in stock.', style: TextStyle(color: cs.error, fontSize: 12.5))),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.cardType == 'data' ? 'Data Card Printing' : 'Recharge Card Printing';
     if (_loading) return Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: CircularProgressIndicator()));
+    if (widget.cardType == 'recharge') return _buildRecharge(title);
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
