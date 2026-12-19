@@ -262,32 +262,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       ],
                     ),
                   ),
-                  if (_social.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-                      decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(22)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Container(width: 5, height: 20, decoration: BoxDecoration(color: const Color(0xFFF5B82E), borderRadius: BorderRadius.circular(3))),
-                            const SizedBox(width: 10),
-                            const Text('JOIN & FOLLOW US', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 2, fontSize: 14)),
-                          ]),
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
-                            decoration: BoxDecoration(border: Border.all(color: const Color(0xFF2B2B2E)), borderRadius: BorderRadius.circular(18)),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              children: [for (final s in _social) _socialTile('${s['key']}', '${s['label']}', '${s['url']}')],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  SocialFollowCard(social: _social),
                 ],
               ),
             ),

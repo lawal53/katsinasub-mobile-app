@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
@@ -26,14 +27,50 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
   bool _loading = true;
   bool _busy = false;
 
+  Timer? _poll;
+  static const int _maxPerOrder = 5;   // a customer can buy 1 to 5 recharge cards in one order
+
   @override
   void initState() {
     super.initState();
     _load();
+    // Recharge cards: refresh the REAL stock in the background every 5 seconds, so the customer never sees stock that is already sold.
+    if (widget.cardType == 'recharge') _poll = Timer.periodic(const Duration(seconds: 5), (_) => _refreshStock());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _qtyCtrl.dispose();
+    _pinCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshStock() async {
+    if (!mounted || _busy || _loading) return;
+    try {
+      final res = await _api.cardPlansLive(cardType: widget.cardType);
+      if (!mounted || res['success'] != true) return;
+      final fresh = List<dynamic>.from(res['card_plans'] as List);
+      setState(() {
+        _plans = fresh;
+        final cur = _selectedPlan;
+        if (cur != null) {
+          final match = fresh.where((p) => p['id'] == cur['id']).toList();
+          if (match.isNotEmpty) {
+            _selectedPlan = Map<String, dynamic>.from(match.first);
+            if (((_selectedPlan!['in_stock'] ?? 0) as num) <= 0) {
+              final alt = fresh.where((p) => p['network'] == _selectedPlan!['network'] && ((p['in_stock'] ?? 0) as num) > 0).toList();
+              if (alt.isNotEmpty) _selectedPlan = Map<String, dynamic>.from(alt.first);
+            }
+          }
+        }
+      });
+    } catch (_) {}
   }
 
   Future<void> _load() async {
-    final res = await _api.cardPlans(cardType: widget.cardType);
+    final res = widget.cardType == 'recharge' ? await _api.cardPlansLive(cardType: widget.cardType) : await _api.cardPlans(cardType: widget.cardType);
     setState(() {
       _plans = res['success'] == true ? res['card_plans'] : [];
       _selectedPlan = _plans.isNotEmpty ? _plans.first : null;
@@ -68,6 +105,7 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
       shown['message'] = '${res['message'] ?? 'Successful'}\nPIN(s): $pin';
     }
     await showPurchaseResult(context, shown);
+    if (widget.cardType == 'recharge') _refreshStock();   // the stock changed: show the new numbers at once
   }
 
   // ---------- Recharge cards from OUR stock: network -> one of the fixed amounts, with the network's discount ----------
@@ -88,6 +126,7 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
     final qty = int.tryParse(_qtyCtrl.text) ?? 1;
     final plan = _selectedPlan;
     final inStock = plan == null ? 0 : ((plan['in_stock'] ?? 0) as num).toInt();
+    final maxQty = inStock < _maxPerOrder ? inStock : _maxPerOrder;
     final disc = plan == null ? 0.0 : ((plan['discount_percent'] ?? 0) as num).toDouble();
     final faceTotal = plan == null ? 0.0 : ((plan['face_amount'] ?? 0) as num).toDouble() * qty;
     return Scaffold(
@@ -141,7 +180,7 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
               controller: _qtyCtrl,
               keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: tr('Quantity (how many cards)'), helperText: inStock > 0 ? '$inStock in stock' : null, border: const OutlineInputBorder()),
+              decoration: InputDecoration(labelText: tr('Quantity (how many cards)'), helperText: inStock > 0 ? 'Buy 1 to $_maxPerOrder cards per order · $inStock in stock' : null, border: const OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
             PinField(controller: _pinCtrl),
@@ -158,11 +197,11 @@ class _CardPrintingScreenState extends State<CardPrintingScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: (_busy || plan == null || inStock <= 0 || qty < 1 || qty > inStock) ? null : _submit,
+              onPressed: (_busy || plan == null || inStock <= 0 || qty < 1 || qty > maxQty) ? null : _submit,
               child: _busy ? const CircularProgressIndicator() : const Text('Buy Recharge Card(s)'),
             ),
-            if (plan != null && qty > inStock && inStock > 0)
-              Padding(padding: const EdgeInsets.only(top: 8), child: Text('Only $inStock card(s) left in stock.', style: TextStyle(color: cs.error, fontSize: 12.5))),
+            if (plan != null && inStock > 0 && qty > maxQty)
+              Padding(padding: const EdgeInsets.only(top: 8), child: Text(qty > _maxPerOrder ? 'You can buy 1 to $_maxPerOrder cards in one order.' : 'Only $inStock card(s) left in stock.', style: TextStyle(color: cs.error, fontSize: 12.5))),
           ],
         ],
       ),
