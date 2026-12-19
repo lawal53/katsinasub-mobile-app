@@ -551,6 +551,12 @@ class ApiService {
     return _getCached('cardplans:$cardType', Uri.parse('$baseUrl/card-plans.php?type=$cardType'), ttl: const Duration(seconds: 25), soft: const Duration(seconds: 15));
   }
 
+  /// Always fresh (never cached): used to keep the recharge card stock on screen up to date while the page is open.
+  Future<Map<String, dynamic>> cardPlansLive({required String cardType}) async {
+    final res = await http.get(Uri.parse('$baseUrl/card-plans.php?type=$cardType'), headers: await _authHeaders());
+    return jsonDecode(res.body);
+  }
+
   Future<Map<String, dynamic>> buyCard({required String cardType, required int planId, required int quantity, required String transactionPin}) => _guard(() => _rawBuyCard(cardType: cardType, planId: planId, quantity: quantity, transactionPin: transactionPin));
 
   Future<Map<String, dynamic>> _rawBuyCard({required String cardType, required int planId, required int quantity, required String transactionPin}) async {
