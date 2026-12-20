@@ -6,7 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../l10n.dart';
 import 'api_service.dart';
 
-/// "Generate PDF" for a successful NIN / BVN verification: the server builds the PDF in our own format, and the
+/// "Generate PDF" for a successful NIN / BVN verification: the PDF is fetched from the provider at that moment, and the
 /// customer can download it to the phone or share it.
 Future<void> showIdentityPdfSheet(BuildContext context, String reference, String type) async {
   await showModalBottomSheet<void>(
@@ -63,7 +63,7 @@ class _IdentityPdfSheetState extends State<_IdentityPdfSheet> {
           children: [
             const Text('Verification PDF', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text('Your result is made into a PDF right now.', style: TextStyle(color: Colors.black54)),
+            const Text('Your PDF is fetched right now.', style: TextStyle(color: Colors.black54)),
             const SizedBox(height: 18),
             if (_busy)
               const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Center(child: CircularProgressIndicator()))

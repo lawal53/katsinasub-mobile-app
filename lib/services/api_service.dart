@@ -216,7 +216,7 @@ class ApiService {
     return (d is Map && d['success'] == true) ? Map<String, dynamic>.from(d) : null;
   }
 
-  /// The verification result as a PDF (built by the server in KATSINASUB's own format). null if it could not be made.
+  /// The verification result as a PDF, asked from the provider by the server at this moment. null if it could not be fetched.
   Future<Uint8List?> identitySlipPdf(String reference) async {
     try {
       final res = await http.get(Uri.parse('$baseUrl/identity-slip.php?ref=${Uri.encodeQueryComponent(reference)}'), headers: await _authHeaders()).timeout(const Duration(seconds: 60));
@@ -530,9 +530,9 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
-  Future<Map<String, dynamic>> verifyBvn({required String bvn, required String transactionPin, bool consent = false}) async {
+  Future<Map<String, dynamic>> verifyBvn({required String bvn, required String transactionPin, String slipType = 'standard', bool consent = false}) async {
     final res = await _post(Uri.parse('$baseUrl/verify-bvn.php'), headers: await _authHeaders(),
-        body: jsonEncode({'bvn': bvn, 'transaction_pin': transactionPin, 'consent': consent}));
+        body: jsonEncode({'bvn': bvn, 'slip_type': slipType, 'transaction_pin': transactionPin, 'consent': consent}));
     return jsonDecode(res.body);
   }
 
