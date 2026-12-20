@@ -22,6 +22,10 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
   bool _consent = false;
   bool _loaded = false;
   double _price = 100;
+  String _slipType = 'standard';
+  List<Map<String, dynamic>> _slips = [
+    {'key': 'standard', 'label': 'Standard Slip', 'price': 100},
+  ];
   double _failCharge = 0;
 
   @override
@@ -42,6 +46,9 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
     if (!mounted) return;
     setState(() {
       if (r['success'] == true && r['bvn'] is Map) {
+        final list = [for (final x in (r['bvn']['slips'] as List? ?? [])) Map<String, dynamic>.from(x)];
+        if (list.isNotEmpty) _slips = list;
+        if (!_slips.any((x) => x['key'] == _slipType)) _slipType = '${_slips.first['key']}';
         _price = ((r['bvn']['price'] as num?) ?? 100).toDouble();
         _failCharge = ((r['bvn']['fail_charge'] as num?) ?? 0).toDouble();
       }
@@ -49,9 +56,23 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
     });
   }
 
+  double get _slipPrice {
+    for (final x in _slips) {
+      if (x['key'] == _slipType) return ((x['price'] as num?) ?? _price).toDouble();
+    }
+    return _price;
+  }
+
+  String get _slipLabel {
+    for (final x in _slips) {
+      if (x['key'] == _slipType) return '${x['label']}';
+    }
+    return _slipType;
+  }
+
   /// The money warning, as the admin set it, shown before anything is charged.
   String get _warning {
-    final head = '₦${nairaAmount(_price)} will be deducted from your wallet for this BVN verification.';
+    final head = '₦${nairaAmount(_slipPrice)} will be deducted from your wallet for a $_slipLabel BVN verification.';
     return _failCharge > 0
         ? '$head\n\nIf it fails, a ₦${nairaAmount(_failCharge)} charge still applies and only the rest is refunded.'
         : '$head\n\nIf it fails, you get a full refund.';
@@ -74,7 +95,7 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
 
   Future<void> _submit() async {
     setState(() => _busy = true);
-    final res = await _api.verifyBvn(bvn: _bvnCtrl.text.trim(), transactionPin: _pinCtrl.text, consent: _consent);
+    final res = await _api.verifyBvn(bvn: _bvnCtrl.text.trim(), transactionPin: _pinCtrl.text, slipType: _slipType, consent: _consent);
     setState(() => _busy = false);
     if (!mounted) return;
 
@@ -136,9 +157,17 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
                 const SizedBox(height: 16),
                 TextField(controller: _bvnCtrl, keyboardType: TextInputType.number, maxLength: 11, decoration: const InputDecoration(labelText: 'BVN Number (11 digits)', border: OutlineInputBorder())),
                 const SizedBox(height: 12),
+                const Text('Slip Type', style: TextStyle(fontWeight: FontWeight.bold)),
+                DropdownButtonFormField<String>(
+                  value: _slipType,
+                  isExpanded: true,
+                  items: [for (final x in _slips) DropdownMenuItem(value: '${x['key']}', child: Text('${x['label']}', overflow: TextOverflow.ellipsis))],
+                  onChanged: (v) => setState(() => _slipType = v!),
+                ),
+                const SizedBox(height: 12),
                 PinField(controller: _pinCtrl),
                 const SizedBox(height: 12),
-                VoucherSummary(service: 'bvn', price: _price, item: 'BVN verification'),
+                VoucherSummary(service: 'bvn', price: _slipPrice, item: 'BVN verification'),
                 const SizedBox(height: 8),
                 CheckboxListTile(
                   value: _consent,

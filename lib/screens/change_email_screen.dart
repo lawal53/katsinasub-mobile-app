@@ -59,6 +59,7 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
     setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r['message'] ?? ''}')));
     if (r['step'] != null) {
+      FocusManager.instance.primaryFocus?.unfocus();   // drop the old field's keyboard before the next step shows
       setState(() {
         _step = '${r['step']}';
         _current = '${r['email'] ?? _current}';
@@ -81,6 +82,7 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
   }
 
   Widget _codeField() => TextField(
+        key: const ValueKey('ec-code-field'),   // its own key: the number keyboard must never carry over to the email box
         controller: _codeCtrl,
         keyboardType: TextInputType.number,
         maxLength: 6,
@@ -96,7 +98,7 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
   Widget _stepBody() {
     switch (_step) {
       case 'verify_old':
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return Column(key: const ValueKey('ec-step-old'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Step 1 of 3 — We sent a code to $_current. Enter it below.'),
           const SizedBox(height: 12),
           _codeField(),
@@ -104,15 +106,27 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
           TextButton(onPressed: _busy ? null : () => _do('start'), child: const Text('Send a new code')),
         ]);
       case 'new_email':
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return Column(key: const ValueKey('ec-step-new'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text('Step 2 of 3 — Enter your NEW email address. We will send a code to it.'),
           const SizedBox(height: 12),
-          TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('New email'), border: const OutlineInputBorder())),
+          // Own key + autofocus: Flutter would otherwise re-use the 6-digit code box (still focused, number keyboard) for this field.
+          TextField(
+            key: const ValueKey('ec-new-email-field'),
+            controller: _emailCtrl,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            textCapitalization: TextCapitalization.none,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.email],
+            decoration: InputDecoration(labelText: tr('New email'), border: const OutlineInputBorder()),
+          ),
           const SizedBox(height: 12),
           _button('Send code to new email', () => _do('send_new')),
         ]);
       case 'confirm':
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return Column(key: const ValueKey('ec-step-confirm'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Step 3 of 3 — We sent a code to $_newEmail. Enter it to finish.'),
           const SizedBox(height: 12),
           _codeField(),
