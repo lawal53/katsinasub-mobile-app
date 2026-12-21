@@ -27,6 +27,7 @@ class _CustomServiceScreenState extends State<CustomServiceScreen> {
   bool _busy = false;
   bool _consent = false;
   String? _itemKey;
+  String? _typeKey;   // the type (like SME / Gifting) picked before the plan
   String? _loadError;
 
   @override
@@ -64,6 +65,22 @@ class _CustomServiceScreenState extends State<CustomServiceScreen> {
   }
 
   List get _items => (_svc?['items'] as List?) ?? const [];
+
+  /// Types to pick from (plus "General" for plans that have no type). Empty when the service has no types.
+  List get _types {
+    final t = <dynamic>[...((_svc?['types'] as List?) ?? const [])];
+    if (t.isNotEmpty && _items.any((i) => '${i['type'] ?? ''}'.isEmpty)) t.add({'key': '__general', 'name': 'General'});
+    return t;
+  }
+
+  /// The plans of the chosen type (all plans when the service has no types).
+  List get _visibleItems {
+    if (_types.isEmpty) return _items;
+    return _items.where((i) {
+      final k = '${i['type'] ?? ''}';
+      return (k.isEmpty ? '__general' : k) == _typeKey;
+    }).toList();
+  }
 
   /// What the customer will pay, or null while it is not known yet.
   double? get _price {
@@ -189,18 +206,39 @@ class _CustomServiceScreenState extends State<CustomServiceScreen> {
 
   Widget _itemsField() {
     if (_items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: DropdownButtonFormField<String>(
-        value: _itemKey,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Choose one', border: OutlineInputBorder()),
-        items: [
-          for (final i in _items)
-            DropdownMenuItem(value: '${i['key']}', child: Text('${i['name']} — ₦${nairaAmount(i['price'])}', overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: (v) => setState(() => _itemKey = v),
-      ),
+    final hasTypes = _types.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasTypes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DropdownButtonFormField<String>(
+              value: _typeKey,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
+              items: [for (final t in _types) DropdownMenuItem(value: '${t['key']}', child: Text('${t['name']}'))],
+              onChanged: (v) => setState(() {
+                _typeKey = v;
+                _itemKey = null;
+              }),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('plan-${_typeKey ?? ''}'),
+            value: _itemKey,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: hasTypes ? 'Plan' : 'Choose one', border: const OutlineInputBorder()),
+            items: [
+              for (final i in _visibleItems)
+                DropdownMenuItem(value: '${i['key']}', child: Text('${i['name']} — ₦${nairaAmount(i['price'])}', overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => setState(() => _itemKey = v),
+          ),
+        ),
+      ],
     );
   }
 
