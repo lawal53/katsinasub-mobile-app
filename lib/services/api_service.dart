@@ -546,6 +546,43 @@ class ApiService {
     }
   }
 
+  // ---- Services the admin created (Admin > Custom Services) ----
+  Future<Map<String, dynamic>> customServices() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/custom-services.php'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+      return jsonDecode(res.body);
+    } catch (_) {
+      return {'success': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> customService(String slug) async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/custom-services.php?slug=${Uri.encodeQueryComponent(slug)}'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+      return jsonDecode(res.body);
+    } catch (_) {
+      return {'success': false, 'message': 'Could not load this service. Check your connection.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> orderCustomService(Map<String, dynamic> body) async {
+    try {
+      final res = await _post(Uri.parse('$baseUrl/custom-service-order.php'), headers: await _authHeaders(), body: jsonEncode(body));
+      return jsonDecode(res.body);
+    } catch (_) {
+      return {'success': false, 'message': 'Could not reach the server. Check your connection; your order may still have been placed, so check My Orders before trying again.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> customServiceOrders() async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/custom-service-orders.php'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+      return jsonDecode(res.body);
+    } catch (_) {
+      return {'success': false};
+    }
+  }
+
   // ---- Recharge / Data Card Printing ----
   Future<Map<String, dynamic>> cardPlans({required String cardType}) async {
     return _getCached('cardplans:$cardType', Uri.parse('$baseUrl/card-plans.php?type=$cardType'), ttl: const Duration(seconds: 25), soft: const Duration(seconds: 15));
