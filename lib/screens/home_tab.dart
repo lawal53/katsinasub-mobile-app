@@ -14,6 +14,8 @@ import 'buy_exam_pin_screen.dart';
 import 'bulk_sms_screen.dart';
 import 'nin_verification_screen.dart';
 import 'bvn_verification_screen.dart';
+import 'custom_service_screen.dart';
+import 'custom_service_orders_screen.dart';
 import 'card_printing_screen.dart';
 import 'airtime_to_cash_screen.dart';
 import 'bonus_transfer_screen.dart';
@@ -467,9 +469,25 @@ class ServiceTile extends StatelessWidget {
 }
 
 /// "View All": every service the app has.
-class AllServicesScreen extends StatelessWidget {
+class AllServicesScreen extends StatefulWidget {
   final Future<void> Function(Widget) onOpen;
   const AllServicesScreen({super.key, required this.onOpen});
+
+  @override
+  State<AllServicesScreen> createState() => _AllServicesScreenState();
+}
+
+class _AllServicesScreenState extends State<AllServicesScreen> {
+  List<Map<String, dynamic>> _custom = [];   // services the admin created
+
+  @override
+  void initState() {
+    super.initState();
+    ApiService().customServices().then((r) {
+      if (!mounted || r['success'] != true) return;
+      setState(() => _custom = [for (final x in (r['services'] as List? ?? [])) Map<String, dynamic>.from(x)]);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -491,6 +509,9 @@ class AllServicesScreen extends StatelessWidget {
       ServiceTile(emoji: '🎁', label: 'Bonus Transfer', onTap: () => go(const BonusTransferScreen())),
       ServiceTile(emoji: '👥', label: 'Referral', onTap: () => go(const ReferralScreen())),
       ServiceTile(emoji: '🧾', label: 'History', onTap: () => go(const WalletSummaryScreen())),
+      for (final c in _custom)
+        ServiceTile(emoji: '${c['icon']}', label: '${c['name']}', onTap: () => go(CustomServiceScreen(slug: '${c['slug']}', title: '${c['name']}'))),
+      if (_custom.isNotEmpty) ServiceTile(emoji: '📋', label: 'My Orders', onTap: () => go(const CustomServiceOrdersScreen())),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('All Services')),
