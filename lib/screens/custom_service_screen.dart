@@ -133,6 +133,7 @@ class _CustomServiceScreenState extends State<CustomServiceScreen> {
       'target': _targetCtrl.text.trim(),
       'item': _itemKey ?? '',
       'amount': _amountCtrl.text.trim(),
+      'expected_price': (_price ?? 0).toStringAsFixed(2),   // the server refuses the order if the price changed meanwhile
     };
     for (final f in (_svc!['fields'] as List? ?? [])) {
       final key = '${f['key']}';
@@ -204,8 +205,44 @@ class _CustomServiceScreenState extends State<CustomServiceScreen> {
     );
   }
 
+  /// Smile / Alpha / Kirani: the page is simply the list of plans (under their type headings, if the admin made any).
+  Widget _planList() {
+    final types = <String, String>{for (final t in ((_svc?['types'] as List?) ?? const [])) '${t['key']}': '${t['name']}'};
+    final groups = <String, List>{};
+    for (final i in _items) {
+      groups.putIfAbsent(types['${i['type'] ?? ''}'] ?? '', () => []).add(i);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Choose a plan', style: TextStyle(fontWeight: FontWeight.bold)),
+          for (final g in groups.entries) ...[
+            if (g.key.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(g.key, style: const TextStyle(fontWeight: FontWeight.w700))),
+            for (final i in g.value)
+              Card(
+                margin: const EdgeInsets.only(top: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: '${i['key']}' == _itemKey ? Colors.green.shade700 : Colors.grey.shade300, width: '${i['key']}' == _itemKey ? 2 : 1),
+                ),
+                child: ListTile(
+                  title: Text('${i['name']}'),
+                  trailing: Text('₦${nairaAmount(i['price'])}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  leading: Icon('${i['key']}' == _itemKey ? Icons.radio_button_checked : Icons.radio_button_off, color: Colors.green.shade700),
+                  onTap: () => setState(() => _itemKey = '${i['key']}'),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _itemsField() {
     if (_items.isEmpty) return const SizedBox.shrink();
+    if (_svc?['kind'] == 'special') return _planList();
     final hasTypes = _types.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
