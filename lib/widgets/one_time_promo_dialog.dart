@@ -9,21 +9,37 @@ import '../screens/program_detail_screen.dart';
 class OneTimePromoManager {
   static const _storage = FlutterSecureStorage();
   static const _kSeenKey = 'seen_promo_popup_id';
-  static bool _showing = false;
+  static Future<void> _queue = Future.value();
+  static bool _repeatPending = false;
 
-  static Future<void> maybeShow(BuildContext context, Map<String, dynamic> popup) async {
-    if (_showing) return;
+  /// Popups are shown one after another, never on top of each other.
+  static Future<void> maybeShow(BuildContext context, Map<String, dynamic> popup, {bool repeat = false}) {
+    if (repeat) {
+      if (_repeatPending) return _queue;
+      _repeatPending = true;
+    }
+    return _queue = _queue.then((_) async {
+      try {
+        if (context.mounted) await _show(context, popup, repeat);
+      } catch (_) {
+      } finally {
+        if (repeat) _repeatPending = false;
+      }
+    });
+  }
+
+  static Future<void> _show(BuildContext context, Map<String, dynamic> popup, bool repeat) async {
     final id = int.tryParse('${popup['id'] ?? ''}') ?? 0;
     if (id <= 0) return;
-    try {
-      final seen = int.tryParse(await _storage.read(key: _kSeenKey) ?? '') ?? 0;
-      if (seen >= id) return;
-    } catch (_) {}
+    if (!repeat) {
+      try {
+        final seen = int.tryParse(await _storage.read(key: _kSeenKey) ?? '') ?? 0;
+        if (seen >= id) return;
+        // Mark as seen first so a crash or a quick close never makes it repeat.
+        await _storage.write(key: _kSeenKey, value: '$id');
+      } catch (_) {}
+    }
     if (!context.mounted) return;
-    _showing = true;
-    // Mark as seen first so a crash or a quick close never makes it repeat.
-    try { await _storage.write(key: _kSeenKey, value: '$id'); } catch (_) {}
-    if (!context.mounted) { _showing = false; return; }
 
     final title = '${popup['title'] ?? ''}'.trim();
     final message = '${popup['message'] ?? ''}'.trim();
@@ -45,7 +61,7 @@ class OneTimePromoManager {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           child: ConstrainedBox(
             // Never wider than 440 (tablets) and never taller than the screen: the whole popup scrolls if needed.
-            constraints: BoxConstraints(maxWidth: 440, maxHeight: mq.height * 0.85),
+            constraints: BoxConstraints(maxWidth: 440, maxHeight: mq.height * 0.90),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
               child: Column(
@@ -58,8 +74,8 @@ class OneTimePromoManager {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: ConstrainedBox(
-                          // The photo is scaled to fit inside the popup (never past its edges, at most 30% of the screen height).
-                          constraints: BoxConstraints(maxHeight: mq.height * 0.30),
+                          // The photo is scaled to fit inside the popup (never past its edges, a tall photo makes the popup taller, up to 65% of the screen height).
+                          constraints: BoxConstraints(maxHeight: mq.height * 0.65),
                           child: Image.network(
                             imageUrl,
                             width: double.infinity,
@@ -112,7 +128,6 @@ class OneTimePromoManager {
         );
       },
     );
-    _showing = false;
   }
 
   static void rootContextPush(BuildContext context, int programId) {
