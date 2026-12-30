@@ -12,7 +12,8 @@ import 'services/pin_guard.dart';
 Future<void> showPurchaseResult(BuildContext context, Map<String, dynamic> res, {VoidCallback? onOk}) async {
   final success = res['success'] == true;
   final status = '${res['status'] ?? (success ? 'successful' : 'failed')}';
-  final processing = success && (status == 'processing' || status == 'pending');
+  // an unclear provider answer comes back as success:false + status:processing (not a failure)
+  final processing = status == 'processing' || (success && status == 'pending');
   final ok = success && !processing;
   final reference = '${res['reference'] ?? ''}';
   var message = '${res['message'] ?? (ok ? 'Done' : 'Something went wrong.')}';
@@ -23,7 +24,7 @@ Future<void> showPurchaseResult(BuildContext context, Map<String, dynamic> res, 
   }
   // A failed order shows EXACTLY the "Response" that its receipt / Transaction
   // History shows, so the customer sees the same words in both places.
-  if (!success && reference.isNotEmpty && reference != 'null') {
+  if (!success && !processing && reference.isNotEmpty && reference != 'null') {
     try {
       final r = await ApiService().receipt(reference);
       final rows = r['rows'];
