@@ -7,6 +7,7 @@ import '../widgets/pin_field.dart';
 import '../services/api_service.dart';
 import 'identity_history_screen.dart';
 import 'receipt_screen.dart';
+import '../purchase_result.dart';
 import '../widgets/phone_field.dart';
 
 class NinVerificationScreen extends StatefulWidget {
@@ -68,9 +69,20 @@ class _NinVerificationScreenState extends State<NinVerificationScreen> {
 
   double get _price {
     for (final s in _slips) {
-      if (s['key'] == _slipType) return ((s['price'] as num?) ?? 0).toDouble();
+      if (s['key'] == _slipType) return _priceOf(s);
     }
     return 0;
+  }
+
+  /// The price of one slip for the method the customer picked (By NIN or By Phone), as the website shows it.
+  double _priceOf(Map<String, dynamic> s) {
+    final v = (_method == 'phone' ? s['phone_price'] : null) ?? s['price'];
+    return double.tryParse('${v ?? 0}') ?? 0;
+  }
+
+  String _slipOption(Map<String, dynamic> s) {
+    final p = _priceOf(s);
+    return p > 0 ? '${s['label']} - ₦${nairaAmount(p)}' : '${s['label']}';
   }
 
   String get _slipLabel {
@@ -107,7 +119,14 @@ class _NinVerificationScreenState extends State<NinVerificationScreen> {
   Future<void> _submit() async {
     final slip = _slipType;
     setState(() => _busy = true);
-    final res = await _api.verifyNin(method: _method, slipType: slip, nin: _ninCtrl.text.trim(), transactionPin: _pinCtrl.text, consent: _consent);
+    Map<String, dynamic> res;
+    try {
+      res = await _api.verifyNin(method: _method, slipType: slip, nin: _ninCtrl.text.trim(), transactionPin: _pinCtrl.text, consent: _consent);
+    } catch (_) {
+      // We do not know whether the request reached the server: never call that "failed".
+      res = {'success': false, 'status': 'processing', 'message': 'We could not get a reply. Please check your Verification History before trying again.'};
+    }
+    if (!mounted) return;
     setState(() => _busy = false);
     if (!mounted) return;
 
@@ -141,7 +160,7 @@ class _NinVerificationScreenState extends State<NinVerificationScreen> {
       );
       if (mounted) Navigator.pop(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['message'] ?? 'Verification failed')));
+      await showPurchaseResult(context, res);
     }
   }
 
@@ -178,14 +197,17 @@ class _NinVerificationScreenState extends State<NinVerificationScreen> {
                     if (_phoneOn) const ButtonSegment(value: 'phone', label: Text('By Phone')),
                   ],
                   selected: {_method},
-                  onSelectionChanged: (s) => setState(() => _method = s.first),
+                  onSelectionChanged: (s) {
+                    setState(() => _method = s.first);
+                    _loadInfo();
+                  },
                 ),
                 const SizedBox(height: 12),
                 const Text('Slip Type', style: TextStyle(fontWeight: FontWeight.bold)),
                 DropdownButtonFormField<String>(
                   value: _slipType,
                   isExpanded: true,
-                  items: [for (final s in _slips) DropdownMenuItem(value: '${s['key']}', child: Text('${s['label']}', overflow: TextOverflow.ellipsis))],
+                  items: [for (final s in _slips) DropdownMenuItem(value: '${s['key']}', child: Text(_slipOption(s), overflow: TextOverflow.ellipsis))],
                   onChanged: (v) => setState(() => _slipType = v!),
                 ),
                 const SizedBox(height: 12),

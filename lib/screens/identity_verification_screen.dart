@@ -1,3 +1,6 @@
+import '../purchase_result.dart';
+import '../services/service_flags.dart';
+import '../widgets/service_off.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import '../l10n.dart';
@@ -113,8 +116,9 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
     } else if (res['pending'] == true) {
       // A wrong BVN gets ONE answer; the request now waits for the admin and cannot be sent again.
       setState(() { _pendingMsg = '${res['message'] ?? ''}'; _s = {..._s, 'kyc_pending': true}; });
+      await showPurchaseResult(context, {'success': true, 'status': 'pending', 'message': _pendingMsg});
     } else {
-      setState(() => _error = '${res['message'] ?? 'Verification failed. Please try again.'}');
+      await showPurchaseResult(context, {'success': false, 'message': res['message'] ?? 'Verification failed. Please try again.'});
     }
   }
 
@@ -139,6 +143,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!ServiceFlags.on('level2_verify')) return const ServiceOffScreen(title: 'Account Verification');
     final cs = Theme.of(context).colorScheme;
     final limit2 = (_s['level2_transfer_limit'] as num?)?.toDouble() ?? 500000;
     return Scaffold(

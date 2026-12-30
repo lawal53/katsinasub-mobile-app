@@ -1,3 +1,5 @@
+import '../services/service_flags.dart';
+import '../widgets/service_off.dart';
 import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/beneficiary_picker.dart';
@@ -242,6 +244,7 @@ class _TransferScreenState extends State<TransferScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ServiceFlags.on('transfer')) return const ServiceOffScreen(title: 'Transfer');
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final color = Theme.of(context).colorScheme.primary;
 

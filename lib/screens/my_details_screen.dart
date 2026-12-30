@@ -1,3 +1,4 @@
+import '../services/service_flags.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import '../services/api_service.dart';
@@ -121,7 +122,7 @@ class _MyDetailsScreenState extends State<MyDetailsScreen> {
               ]),
               const SizedBox(height: 10),
               Text(text, style: const TextStyle(fontSize: 12.5, color: Colors.black87, height: 1.45)),
-              if (_level < 2) ...[
+              if (_level == 0 || (_level < 2 && ServiceFlags.on('level2_verify'))) ...[
                 const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: c, minimumSize: const Size.fromHeight(44)),

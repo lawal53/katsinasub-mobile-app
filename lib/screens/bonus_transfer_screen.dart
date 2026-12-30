@@ -1,3 +1,5 @@
+import '../services/service_flags.dart';
+import '../widgets/service_off.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
@@ -56,6 +58,7 @@ class _BonusTransferScreenState extends State<BonusTransferScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ServiceFlags.on('bonus_transfer')) return const ServiceOffScreen(title: 'Bonus Transfer');
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
     return Scaffold(

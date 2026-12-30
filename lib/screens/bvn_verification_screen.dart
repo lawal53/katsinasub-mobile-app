@@ -7,6 +7,7 @@ import '../widgets/pin_field.dart';
 import '../services/api_service.dart';
 import 'identity_history_screen.dart';
 import 'receipt_screen.dart';
+import '../purchase_result.dart';
 
 class BvnVerificationScreen extends StatefulWidget {
   const BvnVerificationScreen({super.key});
@@ -95,7 +96,14 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
 
   Future<void> _submit() async {
     setState(() => _busy = true);
-    final res = await _api.verifyBvn(bvn: _bvnCtrl.text.trim(), transactionPin: _pinCtrl.text, slipType: _slipType, consent: _consent);
+    Map<String, dynamic> res;
+    try {
+      res = await _api.verifyBvn(bvn: _bvnCtrl.text.trim(), transactionPin: _pinCtrl.text, slipType: _slipType, consent: _consent);
+    } catch (_) {
+      // We do not know whether the request reached the server: never call that "failed".
+      res = {'success': false, 'status': 'processing', 'message': 'We could not get a reply. Please check your Verification History before trying again.'};
+    }
+    if (!mounted) return;
     setState(() => _busy = false);
     if (!mounted) return;
 
@@ -125,7 +133,7 @@ class _BvnVerificationScreenState extends State<BvnVerificationScreen> {
       );
       if (mounted) Navigator.pop(context);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['message'] ?? 'Verification failed')));
+      await showPurchaseResult(context, res);
     }
   }
 

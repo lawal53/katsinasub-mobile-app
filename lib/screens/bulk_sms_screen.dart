@@ -1,3 +1,5 @@
+import '../services/service_flags.dart';
+import '../widgets/service_off.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../widgets/voucher_widgets.dart';
 import '../l10n.dart';
@@ -65,6 +67,7 @@ class _BulkSmsScreenState extends State<BulkSmsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!ServiceFlags.on('bulk_sms')) return const ServiceOffScreen(title: 'Bulk SMS');
     return Scaffold(
       appBar: AppBar(title: const Text('Bulk SMS')),
       body: ListView(

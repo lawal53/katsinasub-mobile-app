@@ -15,6 +15,7 @@ import 'bulk_sms_screen.dart';
 import 'nin_verification_screen.dart';
 import 'bvn_verification_screen.dart';
 import 'custom_service_screen.dart';
+import 'special_service_screen.dart';
 import 'custom_service_orders_screen.dart';
 import 'card_printing_screen.dart';
 import 'airtime_to_cash_screen.dart';
@@ -51,6 +52,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
   String _notice = '';
   String _goodNews = '';
   Map<String, dynamic> _dataUsage = {};
+  List<Map<String, dynamic>> _special = []; // Smile / Alpha / Kirani
   bool _loading = true;
   bool _balanceHidden = false;
   static const _hideKey = 'balance_hidden';
@@ -94,7 +96,14 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
     try { await _secure.write(key: _hideKey, value: _balanceHidden ? '1' : '0'); } catch (_) {}
   }
 
+  Future<void> _loadSpecial() async {
+    final r = await _api.customServices();
+    if (!mounted || r['success'] != true) return;
+    setState(() => _special = [for (final x in (r['services'] as List? ?? [])) if (x['kind'] == 'special') Map<String, dynamic>.from(x)]);
+  }
+
   Future<void> _load({bool forceRefresh = false}) async {
+    _loadSpecial();
     if (forceRefresh) {
       await _api.refreshAll();
     }
@@ -236,7 +245,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
                   ),
                   const SizedBox(height: 4),
                   Text(balanceText, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),
-                  if (bonus > 0) ...[
+                  if (bonus > 0 && ServiceFlags.on('bonus_transfer')) ...[
                     const SizedBox(height: 4),
                     InkWell(
                       onTap: () => _openAndRefresh(const BonusTransferScreen()),
@@ -294,7 +303,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
               ),
             Row(
               children: [
-                Expanded(
+                if (ServiceFlags.on('transfer')) Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _openAndRefresh(const TransferScreen()),
                     icon: const Icon(Icons.person_outline, size: 20),
@@ -302,7 +311,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
                   ),
                 ),
-                const SizedBox(width: 10),
+                if (ServiceFlags.on('transfer')) const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _comingSoon('Withdraw'),
@@ -342,7 +351,9 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
                   if (ServiceFlags.on('exam_pin')) ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => _openAndRefresh(const BuyExamPinScreen())),
                   if (ServiceFlags.on('electricity')) ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => _openAndRefresh(const BuyElectricityScreen())),
                   if (ServiceFlags.on('cable')) ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => _openAndRefresh(const BuyCableScreen())),
-                  ServiceTile(emoji: '💬', label: 'Bulk SMS', onTap: () => _openAndRefresh(const BulkSmsScreen())),
+                  if (ServiceFlags.on('bulk_sms')) ServiceTile(emoji: '💬', label: 'Bulk SMS', onTap: () => _openAndRefresh(const BulkSmsScreen())),
+                  for (final c in _special)
+                    if (ServiceFlags.on('cs_${c['slug']}')) ServiceTile(emoji: '${c['icon']}', label: '${c['name']}', onTap: () => _openAndRefresh(SpecialServiceScreen(slug: '${c['slug']}', title: '${c['name']}'))),
                   ServiceTile(emoji: '👥', label: 'Referral', onTap: () => _openAndRefresh(const ReferralScreen())),
                   if (ServiceFlags.on('cable') || ServiceFlags.on('electricity')) ServiceTile(
                     icon: Icons.verified_user, iconColor: const Color(0xFF1B9E55), label: 'Bill Payment',
@@ -386,7 +397,7 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh {
           title: Text('Current Package: ${tier.toUpperCase()}'),
           content: Text('$tierDesc\n\nAccount level: Level $level - $levelHint.'),
           actions: [
-            if (level < 2) TextButton(onPressed: () { Navigator.pop(ctx); _openAndRefresh(level == 0 ? const VerifyContactScreen(type: 'email') : const IdentityVerificationScreen()); }, child: Text(level == 0 ? 'Verify email' : 'Verify BVN')),
+            if (level == 0 || (level < 2 && ServiceFlags.on('level2_verify'))) TextButton(onPressed: () { Navigator.pop(ctx); _openAndRefresh(level == 0 ? const VerifyContactScreen(type: 'email') : const IdentityVerificationScreen()); }, child: Text(level == 0 ? 'Verify email' : 'Verify BVN')),
             FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
           ],
         ),
@@ -500,17 +511,22 @@ class _AllServicesScreenState extends State<AllServicesScreen> {
       if (ServiceFlags.on('exam_pin')) ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => go(const BuyExamPinScreen())),
       if (ServiceFlags.on('electricity')) ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => go(const BuyElectricityScreen())),
       if (ServiceFlags.on('cable')) ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => go(const BuyCableScreen())),
-      ServiceTile(emoji: '💬', label: 'Bulk SMS', onTap: () => go(const BulkSmsScreen())),
+      if (ServiceFlags.on('bulk_sms')) ServiceTile(emoji: '💬', label: 'Bulk SMS', onTap: () => go(const BulkSmsScreen())),
       if (ServiceFlags.on('nin')) ServiceTile(emoji: '🆔', label: 'NIN Verify', onTap: () => go(const NinVerificationScreen())),
       if (ServiceFlags.on('bvn')) ServiceTile(emoji: '🏦', label: 'BVN Verify', onTap: () => go(const BvnVerificationScreen())),
       if (ServiceFlags.on('recharge_card')) ServiceTile(emoji: '🖨️', label: 'Recharge Card', onTap: () => go(const CardPrintingScreen(cardType: 'recharge'))),
       if (ServiceFlags.on('data_card')) ServiceTile(emoji: '🖨️', label: 'Data Card', onTap: () => go(const CardPrintingScreen(cardType: 'data'))),
       if (ServiceFlags.on('airtime_to_cash')) ServiceTile(emoji: '💵', label: 'Airtime2Cash', onTap: () => go(const AirtimeToCashScreen())),
-      ServiceTile(emoji: '🎁', label: 'Bonus Transfer', onTap: () => go(const BonusTransferScreen())),
+      if (ServiceFlags.on('bonus_transfer')) ServiceTile(emoji: '🎁', label: 'Bonus Transfer', onTap: () => go(const BonusTransferScreen())),
       ServiceTile(emoji: '👥', label: 'Referral', onTap: () => go(const ReferralScreen())),
       ServiceTile(emoji: '🧾', label: 'History', onTap: () => go(const WalletSummaryScreen())),
       for (final c in _custom)
-        ServiceTile(emoji: '${c['icon']}', label: '${c['name']}', onTap: () => go(CustomServiceScreen(slug: '${c['slug']}', title: '${c['name']}'))),
+        if (ServiceFlags.on('cs_${c['slug']}'))
+          ServiceTile(
+            emoji: '${c['icon']}',
+            label: '${c['name']}',
+            onTap: () => go(c['kind'] == 'special' ? SpecialServiceScreen(slug: '${c['slug']}', title: '${c['name']}') : CustomServiceScreen(slug: '${c['slug']}', title: '${c['name']}')),
+          ),
       if (_custom.isNotEmpty) ServiceTile(emoji: '📋', label: 'My Orders', onTap: () => go(const CustomServiceOrdersScreen())),
     ];
     return Scaffold(

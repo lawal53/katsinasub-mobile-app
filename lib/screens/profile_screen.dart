@@ -1,3 +1,4 @@
+import '../services/service_flags.dart';
 import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import '../theme.dart';
@@ -123,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen>  with LiveRefresh {
             _item(Icons.badge_outlined, 'My Details', () => _open(const MyDetailsScreen())),
             _item(Icons.settings_outlined, 'Account Settings', () => _open(const AccountSettingsScreen())),
             _item(Icons.share_outlined, 'Referral', () => _open(const ReferralScreen())),
-            _item(Icons.card_giftcard, 'Bonus Transfer', () => _open(const BonusTransferScreen())),
+            if (ServiceFlags.on('bonus_transfer')) _item(Icons.card_giftcard, 'Bonus Transfer', () => _open(const BonusTransferScreen())),
             _item(Icons.notifications_outlined, 'Notifications', () => _open(const NotificationsScreen()), badge: ((_user?['unread_notifications'] ?? 0) as num).toInt()),
             _item(Icons.language, 'Language', () async { await showLanguagePicker(context); if (mounted) setState(() {}); }),
             ValueListenableBuilder<ThemeMode>(
@@ -139,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen>  with LiveRefresh {
             _item(Icons.description_outlined, 'Terms and Conditions', () => _open(const CheckoutWebViewScreen(url: 'https://katsinasub.com/terms-and-conditions.php', title: 'Terms and Conditions', lockHosts: ['katsinasub.com', 'www.katsinasub.com']))),
             const Divider(),
             _item(Icons.logout, 'Logout', _logout, color: Colors.red),
-            const Padding(padding: EdgeInsets.only(top: 14, bottom: 6), child: Center(child: Text('Build R11 · 17 Dec 2026', style: TextStyle(fontSize: 11.5, color: Colors.black38)))),
+            const Padding(padding: EdgeInsets.only(top: 14, bottom: 6), child: Center(child: Text('Build R13 · Dec 2026', style: TextStyle(fontSize: 11.5, color: Colors.black38)))),
           ],
         ),
       ),
