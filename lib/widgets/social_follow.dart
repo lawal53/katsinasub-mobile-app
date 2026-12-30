@@ -22,19 +22,20 @@ class SocialFollowCard extends StatelessWidget {
           : () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This link will be added soon.'))),
       child: Opacity(
         opacity: on ? 1 : 0.45,
-        child: SizedBox(
-          width: 70,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(
             children: [
               Container(
-                width: 58, height: 58,
+                width: 56, height: 56,
                 decoration: BoxDecoration(color: c.withOpacity(0.12), borderRadius: BorderRadius.circular(18)),
                 child: key == 'x'
                     ? Center(child: Text('X', style: TextStyle(color: c, fontSize: 28, fontWeight: FontWeight.w900)))
                     : Icon(icons[key] ?? Icons.link, color: c, size: 28),
               ),
               const SizedBox(height: 7),
-              Text(label, style: TextStyle(color: dark ? Colors.white70 : Colors.black54, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              // a long name shrinks a little instead of leaving its column (small phones, large font settings)
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(color: dark ? Colors.white70 : Colors.black54, fontWeight: FontWeight.w700, fontSize: 12.5))),
             ],
           ),
         ),
@@ -67,8 +68,9 @@ class SocialFollowCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
             decoration: BoxDecoration(border: Border.all(color: dark ? Colors.white12 : Colors.black12), borderRadius: BorderRadius.circular(18)),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [for (final s in social) _tile(context, '${s['key']}', '${s['label']}', '${s['url']}')],
+              // every link gets an equal share of the box, so none can stick out of it
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final s in social) Expanded(child: _tile(context, '${s['key']}', '${s['label']}', '${s['url']}'))],
             ),
           ),
         ],
