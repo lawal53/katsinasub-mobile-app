@@ -4,6 +4,7 @@ import '../currency.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
+import '../widgets/voucher_widgets.dart';
 import 'checkout_webview_screen.dart';
 import 'manual_fund_screen.dart';
 
@@ -232,6 +233,18 @@ class _FundWalletScreenState extends State<FundWalletScreen> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                     ),
+                  ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _amountCtrl,
+                    builder: (context, value, _) {
+                      final amount = parseAmount(value.text);
+                      if (amount <= 0) return const SizedBox.shrink();
+                      return Container(
+                        margin: const EdgeInsets.only(top: 12),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                        child: OrderSummaryCard(item: 'Wallet funding', price: amount, toPay: amount, priceLabel: 'Amount', payLabel: 'You pay', extra: [['Charges', '${_info?['card_charge_label'] ?? 'No charges'}']]),
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   FilledButton(

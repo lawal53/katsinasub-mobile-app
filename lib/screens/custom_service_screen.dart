@@ -3,6 +3,7 @@ import '../currency.dart';
 import '../l10n.dart';
 import '../services/api_service.dart';
 import '../widgets/pin_field.dart';
+import '../widgets/voucher_widgets.dart';
 import 'receipt_screen.dart';
 
 /// A service the admin created (Admin > Custom Services). The whole form is drawn from what the server sends:
@@ -353,15 +354,10 @@ class _CustomServiceScreenState extends State<CustomServiceScreen> {
                     for (final f in (s['fields'] as List? ?? [])) _extraField(Map<String, dynamic>.from(f)),
                     PinField(controller: _pinCtrl),
                     const SizedBox(height: 12),
-                    if (p != null)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(10)),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [const Text('Amount to be deducted'), Text('₦${nairaAmount(p)}', style: const TextStyle(fontWeight: FontWeight.bold))],
-                        ),
-                      ),
+                    if (p != null) ...[
+                      OrderSummaryCard(item: widget.title, price: p, toPay: p),
+                      const SizedBox(height: 8),
+                    ],
                     if (needConsent)
                       CheckboxListTile(
                         value: _consent,
