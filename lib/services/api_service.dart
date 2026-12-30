@@ -548,21 +548,11 @@ class ApiService {
 
   // ---- Services the admin created (Admin > Custom Services) ----
   Future<Map<String, dynamic>> customServices() async {
-    try {
-      final res = await http.get(Uri.parse('$baseUrl/custom-services.php'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
-      return jsonDecode(res.body);
-    } catch (_) {
-      return {'success': false};
-    }
+    return _getCached('cs:list', Uri.parse('$baseUrl/custom-services.php'));
   }
 
   Future<Map<String, dynamic>> customService(String slug) async {
-    try {
-      final res = await http.get(Uri.parse('$baseUrl/custom-services.php?slug=${Uri.encodeQueryComponent(slug)}'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
-      return jsonDecode(res.body);
-    } catch (_) {
-      return {'success': false, 'message': 'Could not load this service. Check your connection.'};
-    }
+    return _getCached('cs:$slug', Uri.parse('$baseUrl/custom-services.php?slug=${Uri.encodeQueryComponent(slug)}'));
   }
 
   Future<Map<String, dynamic>> orderCustomService(Map<String, dynamic> body) async {
@@ -570,7 +560,7 @@ class ApiService {
       final res = await _post(Uri.parse('$baseUrl/custom-service-order.php'), headers: await _authHeaders(), body: jsonEncode(body));
       return jsonDecode(res.body);
     } catch (_) {
-      return {'success': false, 'message': 'Could not reach the server. Check your connection; your order may still have been placed, so check My Orders before trying again.'};
+      return {'success': false, 'status': 'processing', 'message': 'Could not reach the server. Check your connection; your order may still have been placed, so check My Orders before trying again.'};
     }
   }
 
@@ -900,7 +890,7 @@ class ApiService {
     // when the new data lands.
     final path = uri.path;
     if (path.endsWith('login.php') || path.endsWith('register.php') || path.endsWith('logout.php')) return r;
-    const affected = ['me', 'history', 'notifications', 'rewards', 'programs', 'program_detail', 'fundinfo', 'ben:', 'referral', 'transfer_', 'a2c', 'bulksms'];
+    const affected = ['me', 'history', 'notifications', 'rewards', 'programs', 'program_detail', 'fundinfo', 'ben:', 'referral', 'transfer_', 'a2c', 'bulksms', 'cs:'];
     for (final e in _uris.entries.toList()) {
       if (affected.any((p) => e.key.startsWith(p))) {
         _fetchStore(e.key, e.value, notify: true).then((_) {}, onError: (_) {});
@@ -937,6 +927,10 @@ class ApiService {
       final changed = ApiCache.put(key, j);
       if (changed) _dirty = true;
       if (changed && notify) ApiCache.notifyChanged();
+    }
+    // A service the admin has since locked or removed must not keep opening from the saved copy.
+    if (j is Map && j['success'] != true && key.startsWith('cs:') && (res.statusCode == 404 || res.statusCode == 503)) {
+      ApiCache.invalidate([key]);
     }
     return Map<String, dynamic>.from(j as Map);
   }
@@ -1016,7 +1010,7 @@ class ApiService {
   Future<void> warmUp() async {
     final jobs = <Future<dynamic>>[
       me(), walletSummary(), notifications(), rewards(), programs(), transferHistory(), transferLimitRequests(), referral(), supportInfo(), fundWalletInfo(),
-      networks(), dataPlans(), cablePlans(), electricityDiscos(), examPlans(), bulkSmsInfo(),
+      networks(), dataPlans(), customServices(), customService('smile'), customService('alpha'), customService('kirani'), cablePlans(), electricityDiscos(), examPlans(), bulkSmsInfo(),
       cardPlans(cardType: 'recharge'), cardPlans(cardType: 'data'), airtimeToCash(), beneficiaries('phone'), beneficiaries('transfer'),
     ];
     await Future.wait(jobs.map((f) => f.then<void>((_) {}, onError: (_) {})));
