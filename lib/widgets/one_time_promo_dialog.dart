@@ -4,26 +4,27 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../screens/program_detail_screen.dart';
 
-/// Shows the admin's one-time popup (App Popups page) once per popup ID.
-/// A new popup gets a new ID, so customers see each update exactly once.
+/// The admin's two app popups:
+///  - App Popups: shown once per popup ID (a new popup gets a new ID).
+///  - Repeating Popup: shown every time the app is opened or refreshed while the admin keeps it ON.
+/// They are shown one after another, never on top of each other.
 class OneTimePromoManager {
   static const _storage = FlutterSecureStorage();
   static const _kSeenKey = 'seen_promo_popup_id';
-  static Future<void> _queue = Future.value();
+  static Future<void> _queue = Future<void>.value();
+  static bool _oncePending = false;
   static bool _repeatPending = false;
 
-  /// Popups are shown one after another, never on top of each other.
   static Future<void> maybeShow(BuildContext context, Map<String, dynamic> popup, {bool repeat = false}) {
-    if (repeat) {
-      if (_repeatPending) return _queue;
-      _repeatPending = true;
-    }
+    if (repeat ? _repeatPending : _oncePending) return _queue;
+    repeat ? _repeatPending = true : _oncePending = true;
     return _queue = _queue.then((_) async {
       try {
         if (context.mounted) await _show(context, popup, repeat);
       } catch (_) {
+        // A popup must never break the app.
       } finally {
-        if (repeat) _repeatPending = false;
+        repeat ? _repeatPending = false : _oncePending = false;
       }
     });
   }
@@ -57,35 +58,38 @@ class OneTimePromoManager {
         final cs = Theme.of(ctx).colorScheme;
         final mq = MediaQuery.of(ctx).size;
         return Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           child: ConstrainedBox(
             // Never wider than 440 (tablets) and never taller than the screen: the whole popup scrolls if needed.
             constraints: BoxConstraints(maxWidth: 440, maxHeight: mq.height * 0.90),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // The photo goes edge to edge and keeps its own shape: a tall photo makes a tall popup,
+                  // up to 70% of the screen (then it is fitted inside, nothing is cut off).
                   if (imageUrl.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: ConstrainedBox(
-                          // The photo is scaled to fit inside the popup (never past its edges, a tall photo makes the popup taller, up to 65% of the screen height).
-                          constraints: BoxConstraints(maxHeight: mq.height * 0.65),
-                          child: Image.network(
-                            imageUrl,
-                            width: double.infinity,
-                            fit: BoxFit.contain,
-                            cacheWidth: 900,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                          ),
-                        ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: mq.height * 0.70),
+                      child: Image.network(
+                        imageUrl,
+                        width: double.infinity,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        loadingBuilder: (_, child, progress) => progress == null
+                            ? child
+                            : const SizedBox(height: 180, child: Center(child: CircularProgressIndicator())),
                       ),
                     ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                   if (highlight.isNotEmpty)
                     Align(
                       alignment: Alignment.center,
@@ -121,6 +125,9 @@ class OneTimePromoManager {
                   ),
                   if (hasAction)
                     TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
