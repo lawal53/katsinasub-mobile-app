@@ -441,6 +441,29 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
+  // ---- Bulk Buy ----
+  Future<Map<String, dynamic>> _bulkGet(String query) async {
+    try {
+      final res = await http.get(Uri.parse('$baseUrl/bulk-buy.php$query'), headers: await _authHeaders()).timeout(const Duration(seconds: 30));
+      return Map<String, dynamic>.from(jsonDecode(res.body));
+    } catch (_) {
+      return {'success': false, 'message': 'Could not reach the server. Please check your connection.'};
+    }
+  }
+
+  Future<Map<String, dynamic>> bulkBuyOptions() => _bulkGet('');
+  Future<Map<String, dynamic>> bulkBuyOrder(String reference) => _bulkGet('?ref=${Uri.encodeQueryComponent(reference)}');
+
+  /// `unknown: true` means we do not know whether the server took the order: retry with the SAME request id.
+  Future<Map<String, dynamic>> bulkBuy(Map<String, dynamic> body) async {
+    try {
+      final res = await _post(Uri.parse('$baseUrl/bulk-buy.php'), headers: await _authHeaders(), body: jsonEncode(body)).timeout(const Duration(seconds: 60));
+      return Map<String, dynamic>.from(jsonDecode(res.body));
+    } catch (_) {
+      return {'success': false, 'unknown': true, 'message': 'We could not confirm your order. Check your Transaction History before trying again.'};
+    }
+  }
+
   // ---- The Guide robot (works without login; explains how the platform works) ----
   Future<Map<String, dynamic>> guide(String message, String lang) async {
     final res = await http.post(Uri.parse('$baseUrl/guide.php'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'message': message, 'lang': lang}));
