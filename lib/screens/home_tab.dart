@@ -382,7 +382,6 @@ class _HomeTabState extends State<HomeTab>  with LiveRefresh, WidgetsBindingObse
                 children: [
                   if (ServiceFlags.on('data')) ServiceTile(emoji: '📶', label: 'Data', onTap: () => _openAndRefresh(const BuyDataScreen())),
                   if (ServiceFlags.on('airtime')) ServiceTile(emoji: '📱', label: 'Airtime', onTap: () => _openAndRefresh(const BuyAirtimeScreen())),
-                  if (ServiceFlags.on('bulk_buy')) ServiceTile(emoji: '📦', label: 'Bulk Buy', onTap: () => _openAndRefresh(const BulkBuyScreen())),
                   if (ServiceFlags.on('exam_pin')) ServiceTile(emoji: '🎓', label: 'Exam Pins', onTap: () => _openAndRefresh(const BuyExamPinScreen())),
                   if (ServiceFlags.on('electricity')) ServiceTile(emoji: '💡', label: 'Electricity', onTap: () => _openAndRefresh(const BuyElectricityScreen())),
                   if (ServiceFlags.on('cable')) ServiceTile(emoji: '📺', label: 'Cable TV', onTap: () => _openAndRefresh(const BuyCableScreen())),

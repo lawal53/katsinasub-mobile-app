@@ -70,18 +70,24 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   @override
   void initState() {
     super.initState();
-    _api.receipt(widget.reference).then((res) {
+    _load();
+  }
+
+  // Right after a purchase the phone's network can drop one request: try a few times before giving up.
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    Map<String, dynamic>? res;
+    for (var attempt = 0; attempt < 3 && res == null; attempt++) {
+      if (attempt > 0) await Future.delayed(Duration(seconds: attempt * 2));
       if (!mounted) return;
-      setState(() {
-        _data = res;
-        _loading = false;
-      });
-    }).catchError((_) {
-      if (!mounted) return;
-      setState(() {
-        _data = {'success': false, 'message': 'Could not load the receipt.'};
-        _loading = false;
-      });
+      try {
+        res = await _api.receipt(widget.reference);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _data = res ?? {'success': false, 'message': 'Could not load the receipt.'};
+      _loading = false;
     });
   }
 
@@ -159,7 +165,19 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : (_data!['success'] != true)
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('${_data!['message'] ?? 'Transaction not found.'}')))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${_data!['message'] ?? 'Transaction not found.'}', textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        FilledButton(onPressed: _load, child: const Text('Try again')),
+                      ],
+                    ),
+                  ),
+                )
               : _buildReceipt(),
     );
   }
