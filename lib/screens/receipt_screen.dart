@@ -285,7 +285,28 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     );
   }
 
+  /// Every receipt has the same shape; only a Bulk Buy receipt grows so that all its numbers stay readable.
+  Widget _ticketShape({required bool grow, required double ratio, required Widget child}) =>
+      grow ? child : AspectRatio(aspectRatio: ratio, child: child);
+
   Widget _row(dynamic r) {
+    if ('${r['label']}'.startsWith('Phone Numbers')) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(child: Text('${r['label']}', style: const TextStyle(color: Colors.black54, fontSize: 11.5))),
+              if (!_forCapture)
+                InkWell(onTap: () => _copy('${r['value']}'), child: const Icon(Icons.copy, size: 15)),
+            ]),
+            const SizedBox(height: 3),
+            SelectableText('${r['value']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, height: 1.6)),
+          ],
+        ),
+      );
+    }
     final String? subtitle = r['subtitle'] != null ? '${r['subtitle']}' : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -376,9 +397,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         : (_extractFullAirtimeAmount(response, amount) ?? (amount ?? ''));
     final String? examName = isExam ? _extractExamName(rows, description, response) : null;
 
+    // Bulk Buy: the normal receipt, with every number listed, so the ticket grows with the list.
+    final bool isBulk = upperTitle == 'BULK BUY';
+
     final String? topHighlight = isTransferOrWithdraw
         ? amount
-        : isAirtime
+        : isAirtime || (isBulk && serverAirtime.isNotEmpty)
             ? (fullAirtimeAmount.isNotEmpty ? fullAirtimeAmount : amount)
             : isExam
                 ? (examName ?? description ?? amount)
@@ -648,11 +672,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       padding: const EdgeInsets.all(4),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(24),
-                        child: AspectRatio(
-                          aspectRatio: receiptRatio,
+                        child: _ticketShape(
+                          grow: isBulk,
+                          ratio: receiptRatio,
                           child: Container(
                             color: cs.surface,
                             child: Column(
+                              mainAxisSize: isBulk ? MainAxisSize.min : MainAxisSize.max,
                               children: [
                                 Container(
                                   width: double.infinity,
@@ -706,6 +732,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                   ),
                                 ),
                                 _dashedDivider(bg),
+                                if (isBulk)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                                    child: Column(children: [for (final r in shown) _row(r)]),
+                                  )
+                                else
                                 Expanded(
                                   child: Padding(
                                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
