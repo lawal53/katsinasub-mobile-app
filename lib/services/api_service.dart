@@ -162,7 +162,7 @@ class ApiService {
     final res = await http.get(
       Uri.parse('$baseUrl/receipt.php?ref=${Uri.encodeQueryComponent(reference)}'),
       headers: await _authHeaders(),
-    );
+    ).timeout(const Duration(seconds: 25));
     final j = jsonDecode(res.body);
     // Only a finished receipt can be kept; a pending one may still change.
     if (j is Map && j['success'] == true && ['successful', 'failed', 'refunded', 'approved', 'rejected'].contains('${j['status']}')) {
