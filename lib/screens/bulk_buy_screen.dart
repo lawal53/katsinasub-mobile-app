@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../currency.dart';
 import '../l10n.dart';
+import '../phone_utils.dart';
 import '../services/api_service.dart';
 import '../services/pin_guard.dart';
 import '../services/service_flags.dart';
@@ -14,6 +15,7 @@ import '../widgets/pin_field.dart';
 import '../widgets/service_off.dart';
 import '../widgets/service_picker.dart';
 import 'receipt_screen.dart';
+import '../widgets/history_list.dart';
 
 /// The same reading of the numbers box as the server: lines / commas first, spaces inside one number are fine.
 class BulkNumbers {
@@ -142,6 +144,14 @@ class _BulkBuyScreenState extends State<BulkBuyScreen> {
     if (_network == null) return '-';
     if (_kind == 'data') return _plan == null ? '-' : '$_network ${_plan!['name']}';
     return _amountCtrl.text.isEmpty ? '-' : '$_network airtime ₦${_amountCtrl.text}';
+  }
+
+  // Adds one number from the phone's contacts to the list; tap again for the next one.
+  Future<void> _pickContact() async {
+    final n = await pickContactNumber(context);
+    if (n == null || !mounted) return;
+    final current = _numbersCtrl.text.trim();
+    setState(() => _numbersCtrl.text = current.isEmpty ? n : '$current\n$n');
   }
 
   Future<void> _pickTxt() async {
@@ -342,6 +352,14 @@ class _BulkBuyScreenState extends State<BulkBuyScreen> {
           hintText: tr('One number per line, or separated by commas'),
           alignLabelWithHint: true,
           border: const OutlineInputBorder(),
+          suffixIcon: Padding(
+            padding: const EdgeInsets.all(8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: _pickContact,
+              child: Container(width: 40, height: 40, decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.person_outline, color: Colors.white, size: 22)),
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 8),
@@ -377,14 +395,13 @@ class _BulkBuyScreenState extends State<BulkBuyScreen> {
       if (_recent.isNotEmpty) ...[
         const SizedBox(height: 24),
         const Text('My bulk orders', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        for (final r in _recent)
-          ListTile(
+        HistoryList(items: _recent, builder: (r) => ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('${r['network']} ${r['plan_name']} x${r['number_count']}'),
             subtitle: Text('${r['created_at']}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BulkBuyOrderScreen(reference: '${r['reference']}'))),
-          ),
+          )),
       ],
     ];
   }

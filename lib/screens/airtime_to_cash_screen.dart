@@ -8,6 +8,7 @@ import 'support_menu.dart';
 import '../widgets/phone_field.dart';
 import 'verify_contact_screen.dart';
 import 'identity_verification_screen.dart';
+import '../widgets/history_list.dart';
 
 /// Airtime-to-Cash — same per-network discount, destination number and
 /// live "you'll receive ₦X" hint as the website, plus the same request
@@ -218,7 +219,7 @@ class _AirtimeToCashScreenState extends State<AirtimeToCashScreen> {
           const Text('Previous Requests', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           if (requests.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No requests yet.')),
-          ...requests.map((r) {
+          HistoryList(items: requests, builder: (r) {
             final status = '${r['status']}';
             final displayLabel = status == 'awaiting_airtime' ? 'Send Airtime Now' : (status == 'pending' ? 'Contact Support' : statusLabel(status));
             return Card(

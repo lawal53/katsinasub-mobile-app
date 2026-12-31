@@ -43,6 +43,8 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen>  with LiveRef
   String _range = 'all'; // all | today | week | twoweeks | month | custom
   DateTime? _from, _to;
   String _query = '';
+  bool _viewAll = false; // first screen: only the 5 latest
+  bool get _recentOnly => !_viewAll && _category == 'all' && _status == 'all' && _range == 'all' && _query.isEmpty;
   bool _searching = false;
 
   double _balance = 0, _funded = 0, _spent = 0, _in = 0, _out = 0;
@@ -63,7 +65,7 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen>  with LiveRef
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_scroll.hasClients && _scroll.position.pixels > _scroll.position.maxScrollExtent - 300 && !_loading && !_loadingMore && _page < _totalPages) {
+      if (_scroll.hasClients && _scroll.position.pixels > _scroll.position.maxScrollExtent - 300 && !_recentOnly && !_loading && !_loadingMore && _page < _totalPages) {
         _load();
       }
     });
@@ -590,7 +592,7 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen>  with LiveRef
 
   List<Widget> _groups() {
     final groups = <String, List<Map>>{};
-    for (final t in _txns) {
+    for (final t in (_recentOnly ? _txns.take(5) : _txns)) {
       final key = '${(t as Map)['created_at']}'.length >= 10 ? '${t['created_at']}'.substring(0, 10) : '';
       groups.putIfAbsent(key, () => []).add(t);
     }
@@ -677,6 +679,21 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen>  with LiveRef
                   else
                     const SizedBox(height: 12),
                   _summaryCard(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: TextField(
+                      controller: _searchCtrl,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (v) { _query = v.trim(); _load(reset: true); },
+                      decoration: InputDecoration(
+                        hintText: tr('Search'),
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: () { _query = _searchCtrl.text.trim(); FocusScope.of(context).unfocus(); _load(reset: true); }),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
                   if (_error != null) Padding(padding: const EdgeInsets.all(20), child: Text(_error!, style: const TextStyle(color: Colors.red))),
                   if (_error == null && _txns.isEmpty)
                     Padding(
@@ -690,6 +707,10 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen>  with LiveRef
                       ),
                     ),
                   ..._groups(),
+                  if (_recentOnly && (_txns.length > 5 || _totalPages > 1))
+                    Center(child: TextButton.icon(onPressed: () => setState(() => _viewAll = true), icon: const Icon(Icons.expand_more), label: const Text('View all'))),
+                  if (_viewAll && !filtersOn)
+                    Center(child: TextButton.icon(onPressed: () { setState(() => _viewAll = false); _scroll.jumpTo(0); }, icon: const Icon(Icons.expand_less), label: const Text('Show recent only'))),
                   if (_loadingMore) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
                 ],
               ),

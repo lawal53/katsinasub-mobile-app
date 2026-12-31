@@ -6,6 +6,7 @@ import '../widgets/attachment_viewer.dart';
 import '../widgets/social_follow.dart';
 import '../l10n.dart';
 import '../services/api_service.dart';
+import '../widgets/history_list.dart';
 
 Color _statusColor(String s) {
   switch (s) {
@@ -217,8 +218,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       child: const Center(child: Text('You have not opened a ticket yet.', style: TextStyle(color: Colors.black54))),
                     )
                   else
-                    for (final t in _tickets)
-                      Card(
+                    HistoryList(items: _tickets, builder: (t) => Card(
                         elevation: 0, margin: const EdgeInsets.only(bottom: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         child: ListTile(
@@ -240,7 +240,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                           ),
                           trailing: const Icon(Icons.chevron_right),
                         ),
-                      ),
+                      )),
                   const SizedBox(height: 18),
                   const Text('Quick answers', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),

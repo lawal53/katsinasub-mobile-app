@@ -3,6 +3,7 @@ import '../currency.dart';
 import '../l10n.dart';
 import '../services/api_service.dart';
 import 'receipt_screen.dart';
+import '../widgets/history_list.dart';
 
 /// The customer's orders of the services the admin created, with the status and the result.
 class CustomServiceOrdersScreen extends StatefulWidget {
@@ -43,11 +44,13 @@ class _CustomServiceOrdersScreenState extends State<CustomServiceOrdersScreen> {
               onRefresh: _load,
               child: _orders.isEmpty
                   ? ListView(children: const [Padding(padding: EdgeInsets.all(32), child: Center(child: Text('You have not ordered any of these services yet.')))])
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(14),
-                      itemCount: _orders.length,
-                      itemBuilder: (_, i) {
-                        final o = _orders[i];
+                  : ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    HistoryList(
+                      items: _orders,
+                      builder: (o) {
                         final status = '${o['status']}';
                         final result = '${o['result'] ?? ''}';
                         return Card(
@@ -80,6 +83,8 @@ class _CustomServiceOrdersScreenState extends State<CustomServiceOrdersScreen> {
                         );
                       },
                     ),
+                  ],
+                ),
             ),
     );
   }

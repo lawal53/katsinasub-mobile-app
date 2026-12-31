@@ -4,6 +4,7 @@ import '../currency.dart';
 import '../services/api_service.dart';
 import '../services/identity_pdf_actions.dart';
 import 'receipt_screen.dart';
+import '../widgets/history_list.dart';
 
 class IdentityHistoryScreen extends StatefulWidget {
   const IdentityHistoryScreen({super.key});
@@ -29,12 +30,14 @@ class _IdentityHistoryScreenState extends State<IdentityHistoryScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _history!.isEmpty
               ? const Center(child: Text("You haven't run any NIN or BVN verifications yet."))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _history!.length,
-                  separatorBuilder: (_, __) => const Divider(),
-                  itemBuilder: (ctx, i) {
-                    final h = _history![i];
+              : ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    HistoryList(
+                      items: _history!,
+                      divided: true,
+                      builder: (h) {
                     final ok = h['status'] == 'successful';
                     return ListTile(
                       leading: Icon(ok ? Icons.check_circle : Icons.error, color: ok ? Colors.green : Colors.red),
@@ -51,6 +54,8 @@ class _IdentityHistoryScreenState extends State<IdentityHistoryScreen> {
                           : null,
                     );
                   },
+                    ),
+                  ],
                 ),
     );
   }

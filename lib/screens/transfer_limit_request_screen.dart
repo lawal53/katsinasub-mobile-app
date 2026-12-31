@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../l10n.dart';
 import '../currency.dart';
 import '../services/api_service.dart';
+import '../widgets/history_list.dart';
 
 class TransferLimitRequestScreen extends StatefulWidget {
   const TransferLimitRequestScreen({super.key});
@@ -84,14 +85,14 @@ class _TransferLimitRequestScreenState extends State<TransferLimitRequestScreen>
           const Text('Your Requests', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           if (_requests.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No requests yet.')),
-          ...(_requests.map((r) => Card(
+          HistoryList(items: _requests, builder: (r) => Card(
                 child: ListTile(
                   title: Text('₦${nairaAmount(r['requested_limit'])}'),
                   subtitle: Text('${r['created_at']}' + (r['admin_note'] != null && '${r['admin_note']}'.isNotEmpty ? '\n${r['admin_note']}' : ''), style: const TextStyle(fontSize: 12)),
                   isThreeLine: r['admin_note'] != null && '${r['admin_note']}'.isNotEmpty,
                   trailing: Text('${r['status']}'.toUpperCase(), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _statusColor('${r['status']}'))),
                 ),
-              ))),
+              )),
         ],
       ),
     );

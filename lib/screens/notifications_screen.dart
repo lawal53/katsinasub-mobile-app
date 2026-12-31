@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../widgets/linkified_text.dart';
 import 'receipt_screen.dart';
 import '../services/live_refresh.dart';
+import '../widgets/history_list.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -38,11 +39,13 @@ class _NotificationsScreenState extends State<NotificationsScreen>  with LiveRef
           ? const Center(child: CircularProgressIndicator())
           : _notes!.isEmpty
               ? const Center(child: Text('No notifications yet.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _notes!.length,
-                  itemBuilder: (ctx, i) {
-                    final n = _notes![i];
+              : ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    HistoryList(
+                      items: _notes!,
+                      builder: (n) {
                     final reference = n['reference'] as String?;
                     final title = '${n['title']}';
                     final low = title.toLowerCase();
@@ -104,6 +107,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>  with LiveRef
                       ),
                     );
                   },
+                    ),
+                  ],
                 ),
     );
   }

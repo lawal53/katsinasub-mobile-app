@@ -5,6 +5,7 @@ import '../currency.dart';
 import 'package:flutter/services.dart';
 import '../services/api_service.dart';
 import '../services/live_refresh.dart';
+import '../widgets/history_list.dart';
 
 class ReferralScreen extends StatefulWidget {
   const ReferralScreen({super.key});
@@ -138,7 +139,7 @@ class _ReferralScreenState extends State<ReferralScreen>  with LiveRefresh {
           if (referred.isEmpty)
             const Padding(padding: EdgeInsets.only(top: 8), child: Text('No referrals yet.'))
           else
-            ...referred.map((r) => Card(
+            HistoryList(items: referred, builder: (r) => Card(
                   child: ListTile(
                     leading: CircleAvatar(child: Text(r['full_name'].toString().isNotEmpty ? r['full_name'].toString()[0].toUpperCase() : '?')),
                     title: Text(r['full_name']),

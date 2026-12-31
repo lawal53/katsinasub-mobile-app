@@ -13,6 +13,7 @@ import 'verify_contact_screen.dart';
 import 'identity_verification_screen.dart';
 import 'transfer_limit_request_screen.dart';
 import 'receipt_screen.dart';
+import '../widgets/history_list.dart';
 
 /// "Transfer" — send wallet money to another customer by their email, phone number, or username.
 /// Same rules as the website: the sender must have a verified email, and is capped at their own transfer limit.
@@ -552,8 +553,7 @@ class _TransferHistoryPage extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                for (final t in history)
-                  Card(
+                HistoryList(items: history, builder: (t) => Card(
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     child: ListTile(
@@ -566,7 +566,7 @@ class _TransferHistoryPage extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.bold, color: t['direction'] == 'out' ? Colors.red : Colors.green),
                       ),
                     ),
-                  ),
+                  )),
               ],
             ),
     );
