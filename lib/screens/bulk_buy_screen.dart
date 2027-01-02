@@ -161,7 +161,7 @@ class _BulkBuyScreenState extends State<BulkBuyScreen> {
     try {
       final file = File(path);
       if (await file.length() > 200000) return _say('This file is too big.');
-      final text = (await file.readAsString()).replaceAll('\uFEFF', '').trim();
+      final text = normalizePhoneList((await file.readAsString()).replaceAll('\uFEFF', '').trim());
       final current = _numbersCtrl.text.trim();
       setState(() => _numbersCtrl.text = current.isEmpty ? text : '$current\n$text');
     } catch (_) {
@@ -346,6 +346,7 @@ class _BulkBuyScreenState extends State<BulkBuyScreen> {
         minLines: 5,
         maxLines: 10,
         keyboardType: TextInputType.multiline,
+        inputFormatters: [PhoneListFormatter()],
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           labelText: tr('Phone numbers'),
