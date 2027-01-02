@@ -20,6 +20,39 @@ String normalizePhone(String input) {
   return s;
 }
 
+/// The same cleaning for a box holding MANY numbers (Bulk Buy): spaces inside a number are removed and
+/// +234 / 234 become 0, while new lines and commas are kept. Numbers separated only by spaces go on new lines.
+String normalizePhoneList(String input) {
+  final number = RegExp(r'^(?:(?:\+|00)?234[789]\d{9}|0[789][01]\d{8})');
+  return input.splitMapJoin(RegExp(r'[\r\n,;|]'), onNonMatch: (part) {
+    if (!RegExp(r'^[\d+ \t\-.()\u00a0]*$').hasMatch(part)) return part;
+    var s = part.replaceAll(RegExp(r'[^\d+]'), '');
+    final out = <String>[];
+    while (true) {
+      final m = number.firstMatch(s);
+      if (m == null) break;
+      final rest = s.substring(m.end);
+      if (rest.isEmpty || !RegExp(r'^(0|\+|234)').hasMatch(rest)) break;
+      out.add(normalizePhone(m.group(0)!));
+      s = rest;
+    }
+    out.add(normalizePhone(s).replaceFirst(RegExp(r'^00(?=[789])'), '0'));
+    return out.join('\n');
+  });
+}
+
+class PhoneListFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final cleaned = normalizePhoneList(newValue.text);
+    if (cleaned == newValue.text) return newValue;
+    // keep the cursor after the same characters
+    final end = newValue.selection.end;
+    final at = end < 0 ? cleaned.length : normalizePhoneList(newValue.text.substring(0, end)).length;
+    return TextEditingValue(text: cleaned, selection: TextSelection.collapsed(offset: at > cleaned.length ? cleaned.length : at));
+  }
+}
+
 /// Applies [normalizePhone] live while the customer types or pastes.
 class PhoneNumberFormatter extends TextInputFormatter {
   @override
